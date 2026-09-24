@@ -119,10 +119,14 @@ class EphemerisException implements Exception {
   const EphemerisException(this.message, {this.cause});
 
   final String message;
+
+  /// 元の例外。診断に不可欠なので必ず [toString] に含める。
   final Object? cause;
 
   @override
-  String toString() => 'EphemerisException: $message';
+  String toString() => cause == null
+      ? 'EphemerisException: $message'
+      : 'EphemerisException: $message\n  原因: $cause';
 }
 
 /// 天体位置とハウスを計算するポート。

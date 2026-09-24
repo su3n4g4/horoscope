@@ -8,6 +8,8 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:path/path.dart' show join;
+import 'package:path_provider/path_provider.dart';
 import 'package:sweph/sweph.dart';
 
 import '../../core/julian_day.dart';
@@ -60,9 +62,18 @@ class SwephEphemerisGateway implements EphemerisGateway {
   Future<void> initialize() async {
     if (_engineInfo != null) return;
     try {
+      // sweph はアセットから読んだ天体暦ファイルを一度ファイルシステムへ
+      // 書き出してから Swiss Ephemeris に読ませる。
+      // 既定の書き出し先は相対パス 'ephe_files' で、Android では
+      // プロセスのカレントディレクトリが読み取り専用の '/' になるため失敗する。
+      // アプリ専用の書き込み可能なディレクトリを明示する。
+      final supportDirectory = await getApplicationSupportDirectory();
+      final epheFilesPath = join(supportDirectory.path, 'ephe_files');
+
       await Sweph.init(
         epheAssets: _epheAssets,
         assetLoader: _RootBundleAssetLoader(),
+        epheFilesPath: epheFilesPath,
       );
       _engineInfo = EphemerisEngineInfo(
         name: 'Swiss Ephemeris',

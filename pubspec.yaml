@@ -19,6 +19,8 @@ dependencies:
   timezone: ^0.10.0
   # 設定・出生データのローカル保存先
   path_provider: ^2.1.5
+  # sweph 経由の推移的依存だが直接使うので明示する
+  path: ^1.9.0
 
   # --- presentation / application 層 ---
   flutter_riverpod: ^2.6.1
