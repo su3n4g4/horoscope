@@ -1,0 +1,3 @@
+実機プローブが出力した Swiss Ephemeris の実測値をここに置く。
+手で編集しないこと（PreToolUse フックが書き込みを拒否する）。
+採取手順は .claude/skills/ephemeris-fixture/SKILL.md を参照。

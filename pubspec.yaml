@@ -1,0 +1,35 @@
+name: horoscope
+description: "ホロスコープ閲覧・分析アプリ"
+publish_to: 'none'
+
+# version は AI 出力の metadata.appVersion に反映される
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- infrastructure 層でのみ使用 ---
+  # Swiss Ephemeris の FFI バインディング。3.2.1 系は Swiss Ephemeris 2.10.3 同梱。
+  sweph: ^3.2.1+2.10.3
+  # IANA tzdata。端末TZに依存せず出生地TZで UTC 変換するために必須。
+  timezone: ^0.10.0
+  # 設定・出生データのローカル保存先
+  path_provider: ^2.1.5
+
+  # --- presentation / application 層 ---
+  flutter_riverpod: ^2.6.1
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

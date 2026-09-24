@@ -1,0 +1,13 @@
+# 改行コードの正規化。
+#
+# Windows の core.autocrlf が有効だと、チェックアウト時に .sh が CRLF になり
+# bash が `\r: command not found` で実行できなくなる。
+# .claude/hooks/ のフックが全て壊れるため、LF を強制する。
+
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Swiss Ephemeris の天体暦ファイル
+*.se1 binary
