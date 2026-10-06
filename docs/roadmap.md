@@ -81,7 +81,7 @@ Phase 0
 ### タスク
 
 - [x] `ZodiacSign` — サイン enum（内部 ID・黄経範囲・サイン判定）
-- [ ] `BirthData` — 名前・生年月日時・出生地・緯度経度・IANA タイムゾーン
+- [x] `BirthData` — 名前・生年月日時・出生地・緯度経度・IANA タイムゾーン
 - [ ] `ChartType` — `natal` / `transit` / `progressed`
 - [ ] `ChartPointRef` — チャート種別 + 感受点 ID の参照（クロスチャート用）
 - [ ] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
