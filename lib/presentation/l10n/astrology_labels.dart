@@ -5,8 +5,16 @@
 library;
 
 import '../../domain/ephemeris/ephemeris_body.dart';
+import '../../domain/model/chart_type.dart';
 import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/house_system.dart';
+
+/// チャート種別の日本語表示名。
+const Map<ChartType, String> chartTypeLabelsJa = {
+  ChartType.natal: 'ネイタル',
+  ChartType.transit: 'トランジット',
+  ChartType.progressed: 'プログレス',
+};
 
 /// サインの日本語表示名。
 const Map<ZodiacSign, String> zodiacSignLabelsJa = {
@@ -67,3 +75,5 @@ String labelOfHouseSystem(HouseSystem system) =>
     houseSystemLabelsJa[system] ?? system.id;
 
 String labelOfZodiacSign(ZodiacSign sign) => zodiacSignLabelsJa[sign] ?? sign.id;
+
+String labelOfChartType(ChartType type) => chartTypeLabelsJa[type] ?? type.id;
