@@ -5,7 +5,24 @@
 library;
 
 import '../../domain/ephemeris/ephemeris_body.dart';
+import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/house_system.dart';
+
+/// サインの日本語表示名。
+const Map<ZodiacSign, String> zodiacSignLabelsJa = {
+  ZodiacSign.aries: '牡羊座',
+  ZodiacSign.taurus: '牡牛座',
+  ZodiacSign.gemini: '双子座',
+  ZodiacSign.cancer: '蟹座',
+  ZodiacSign.leo: '獅子座',
+  ZodiacSign.virgo: '乙女座',
+  ZodiacSign.libra: '天秤座',
+  ZodiacSign.scorpio: '蠍座',
+  ZodiacSign.sagittarius: '射手座',
+  ZodiacSign.capricorn: '山羊座',
+  ZodiacSign.aquarius: '水瓶座',
+  ZodiacSign.pisces: '魚座',
+};
 
 /// 天体・計算点の日本語表示名。
 const Map<EphemerisBody, String> ephemerisBodyLabelsJa = {
@@ -48,3 +65,5 @@ String labelOfBody(EphemerisBody body) =>
 
 String labelOfHouseSystem(HouseSystem system) =>
     houseSystemLabelsJa[system] ?? system.id;
+
+String labelOfZodiacSign(ZodiacSign sign) => zodiacSignLabelsJa[sign] ?? sign.id;
