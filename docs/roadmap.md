@@ -1,0 +1,370 @@
+# 実装ロードマップ
+
+Phase 構成と現在地。**このファイルが進捗の唯一の記録**で、他の場所に現在地を書かない。
+
+Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追加した前段階
+（要件定義の Phase 1 から「構成・エンジン接続・テスト基盤」を切り出したもの）。
+
+関連ドキュメント:
+
+| ファイル | 内容 |
+| --- | --- |
+| [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
+| [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
+| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-17` 全件回答済み**） |
+| [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
+| [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
+| `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
+
+---
+
+## 進捗
+
+| Phase | 内容 | 状態 |
+| --- | --- | --- |
+| [0](#phase-0-ハーネス) | ハーネス（構成・エンジン接続・テスト基盤） | **完了** |
+| [1](#phase-1-ネイタルの土台) | ネイタルの土台（ドメインモデル・主要10天体・アングル） | **進行中** |
+| [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | 未着手 |
+| [3](#phase-3-アスペクト) | アスペクト | 未着手 |
+| [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | 未着手 |
+| [5](#phase-5-トランジット) | トランジット | 未着手 |
+| [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | 未着手 |
+| [7](#phase-7-一覧画面) | 一覧画面と詳細 | 未着手 |
+| [8](#phase-8-ai-出力) | AI 出力 | 未着手 |
+
+### Phase をまたぐ未完了項目
+
+| 項目 | 状態 | 備考 |
+| --- | --- | --- |
+| 基準チャートの差し替え | **完了**（2026-10-06） | 1994-02-04 20:01 JST / 仙台（38n15, 140e53）。プローブ・fixture・host 側テストすべて更新済み。natal JD = 2449387.959027778 |
+| 外部ソースとの照合（swephBased） | **実施済み**（2026-10-06） | astro.com と 天体 18/20・アングル 2/3 が 1′ 以内で一致。以後 `flutter test` が毎回自動で再照合する |
+| 外部照合の残り | 未照合 2 天体 + Vertex | `osculatingLilith` / `interpolatedLilith` と `vertex` は astro.com の出力に含まれていなかった。[test/external/astro_com_reference.json](../test/external/astro_com_reference.json) に行を足すだけで照合対象になる |
+| 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
+| DST 曖昧時刻の警告表示 | 未配線 | `ResolvedInstant.isAmbiguous` は算出済み。表示は Phase 4 |
+
+---
+
+## 全 Phase 共通の完了条件
+
+```bash
+flutter analyze    # 警告ゼロ
+flutter test       # 全通過
+```
+
+これは `.claude/hooks/` が機械的に強制している。加えて各 Phase 固有の完了条件を満たすこと。
+
+---
+
+## Phase 0: ハーネス
+
+**完了。** 成果物:
+
+- `lib/core/` — [angle.dart](../lib/core/angle.dart) / [julian_day.dart](../lib/core/julian_day.dart) / [time_zone.dart](../lib/core/time_zone.dart)
+- [`EphemerisGateway`](../lib/domain/ephemeris/ephemeris_gateway.dart)（ポート）、[`EphemerisBody`](../lib/domain/ephemeris/ephemeris_body.dart)、[`HouseSystem`](../lib/domain/settings/house_system.dart)
+- [`SwephEphemerisGateway`](../lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart)（唯一の実装）
+- テストダブル 2 種 — [`SyntheticEphemerisGateway`](../test/support/synthetic_ephemeris_gateway.dart) / [`RecordedEphemerisGateway`](../test/support/recorded_ephemeris_gateway.dart)
+- [層境界テスト](../test/architecture/layer_boundaries_test.dart)、[実機プローブ](../integration_test/ephemeris_probe_test.dart)、[fixture](../test/fixtures/reference_ephemeris.json)
+- 外部照合の枠組み（[test/external/](../test/external/) + [external_agreement_test.dart](../test/verification/external_agreement_test.dart)）
+- Bottom Navigation 3 タブとプレースホルダ画面
+
+---
+
+## Phase 1: ネイタルの土台
+
+占星術ドメインモデルを起こし、ネイタルの主要 10 天体とアングルを計算できるようにする。
+UI はまだ作らない。
+
+### 先行
+
+Phase 0
+
+### タスク
+
+- [ ] `ZodiacSign` — サイン enum（内部 ID・黄経範囲・サイン判定）
+- [ ] `BirthData` — 名前・生年月日時・出生地・緯度経度・IANA タイムゾーン
+- [ ] `ChartType` — `natal` / `transit` / `progressed`
+- [ ] `ChartPointRef` — チャート種別 + 感受点 ID の参照（クロスチャート用）
+- [ ] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
+- [ ] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
+- [ ] `HoroscopeChart`（ネイタル分のみ）
+- [ ] DSC / IC の導出（ASC / MC から +180°）
+- [ ] `NatalChartCalculator`
+- [ ] 上記の Unit Test
+
+設計の詳細は [domain-model.md](domain-model.md)。
+
+### 完了条件
+
+- `RecordedEphemerisGateway` で基準チャートのネイタルを組み立てられる
+- サイン判定が丸め前の `double` で行われている（丸めてから判定すると 1 サインずれる）
+- 在室ハウス判定が 0°/360° を跨ぐハウスで正しい
+- 期待されるテスト: `test/domain/zodiac_sign_test.dart` / `test/domain/house_calculator_test.dart` / `test/domain/natal_chart_calculator_test.dart`
+
+### 要判断
+
+[decisions.md](decisions.md) の `D-01` `D-02` `D-03`
+
+---
+
+## Phase 2: 感受点と小惑星
+
+### 先行
+
+Phase 1
+
+### タスク
+
+- [ ] `LunarNodeType` / `LilithType` / `PartOfFortuneFormula` の設定 enum
+- [ ] `LunarNodePosition`（North / South。South は選択した North の +180°）
+- [ ] `LilithPosition`（Mean / Osculating の切替。使用方式を保持する）
+- [ ] `AnglePosition` に Vertex / Anti-Vertex を追加
+- [ ] `PartOfFortunePosition` と昼夜判定（使用した昼夜フラグを保持する）
+- [ ] `AsteroidType` と `AsteroidPosition`（Ceres / Pallas / Juno / Vesta）
+- [ ] Chiron
+- [ ] `PointCalculator`
+- [ ] 上記の Unit Test
+
+### 完了条件
+
+- Node / Lilith の方式を切り替えると結果が変わり、どちらを使ったかが保持される
+- Part of Fortune の昼式・夜式・固定式がそれぞれ検証されている
+- 昼夜の境界（太陽が ASC / DSC 近傍）の挙動がテストで固定されている
+- 期待されるテスト: `test/domain/point_calculator_test.dart` / `test/domain/part_of_fortune_test.dart`
+
+### 要判断
+
+`D-04` `D-05`
+
+---
+
+## Phase 3: アスペクト
+
+### 先行
+
+Phase 2
+
+### タスク
+
+- [ ] `AspectType` / `AspectCategory` / `AspectDefinition`
+- [ ] メジャー 5 種・マイナー 4 種・5H 4 種・7H 3 種・9H 4 種の定義
+- [ ] `OrbProfile`（Natal / Transit / Progression で別プロファイル）
+- [ ] `Aspect` / `CrossChartAspect`
+- [ ] `AspectCalculator` / `CrossChartAspectCalculator`
+- [ ] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）
+- [ ] 重複解決ポリシー（Trine と Trinovile が同角度）
+- [ ] 導出関係ペアの除外（ASC-DSC / MC-IC / NN-SN / Vertex-AntiVertex）
+- [ ] 上記の Unit Test
+
+**角度とオーブ既定値は `astrology-reference` skill から取る。記憶から書かない。**
+7 ハーモニックは `360.0 / 7.0` のように除算式で書き、リテラルにしない。
+
+### 完了条件
+
+- オーブ境界が `<=` で含まれ、境界値がテストで固定されている
+- 0°/360° 跨ぎの分離角が正しい
+- 同一ペアに複数アスペクトが成立したとき、候補を破棄せず保持している
+- 7H の角度がリテラルでなく除算式になっている（`grep` で確認可能）
+- 期待されるテスト: `test/domain/aspect_calculator_test.dart` / `test/domain/orb_profile_test.dart` / `test/domain/aspect_overlap_test.dart`
+
+### 要判断
+
+`D-06` `D-07` `D-08`
+
+### この Phase の終わりに
+
+**外部ソースとの照合を 1 回実施する**（まだ未実施の場合）。
+ここまでで天体位置・ハウス・アスペクトが揃い、優先順位 1〜3 位の検証対象が出揃う。
+
+---
+
+## Phase 4: ネイタル UI
+
+### 先行
+
+Phase 3
+
+### タスク
+
+- [ ] チャート画面のチャート種別切替（Segmented Control）
+- [ ] ホロスコープ円の描画（`CustomPainter`）— 12 サイン・12 ハウス・アングル・天体・アスペクト線
+- [ ] `selectedChartPoint`（表示状態。計算データを書き換えない）
+- [ ] 天体・感受点のタップと関連アスペクト強調、空白タップで選択解除
+- [ ] 表示フィルタ（Bottom Sheet。即時反映、保存ボタン不要）
+- [ ] アスペクト Bottom Sheet（カテゴリフィルタ付き）
+- [ ] アスペクト詳細表示
+- [ ] 表示設定のローカル保存
+- [ ] 出生情報の入力・編集画面と永続化
+- [ ] DST 曖昧時刻の警告表示
+- [ ] UI 状態の Widget Test
+
+**描画ロジックはドメインへ持ち込まない。** 座標計算と色は presentation 層。
+ドメインモデルに `toOffset()` や `color` を持たせない。
+
+**情報量は多くてよいが、常に全情報を画面へ露出させない。**
+「必要な情報を必要なときに掘り下げられる」導線を優先する。
+
+### 完了条件
+
+- 表示フィルタを変えても計算結果が破棄されない（provider の分離をテストで確認）
+- 選択状態の変更が計算データを変えない
+- 期待されるテスト: `test/presentation/chart_selection_test.dart` / `test/presentation/display_filter_test.dart`
+
+### 要判断
+
+`D-09` `D-10` `D-11`
+
+---
+
+## Phase 5: トランジット
+
+### 先行
+
+Phase 4
+
+### タスク
+
+- [ ] `TransitChartCalculator`
+- [ ] 二重円描画（内側 Natal / 外側 Transit）
+- [ ] 対象日時の選択・前へ・次へ・現在日時へ戻る
+- [ ] 移動単位の選択（1時間 / 1日 / 1週間 / 1か月 / 1年）と前後ボタンへの反映
+- [ ] Natal × Transit クロスチャートアスペクト
+- [ ] Transit 天体タップ時のクロスアスペクト強調
+- [ ] 上記のテスト
+
+クロスチャートアスペクトは `from` / `to` が**どちらのチャートに属するか**を必ず保持する。
+色だけで区別せず、チャート種別をデータとして持つ。
+
+### 完了条件
+
+- 日時移動が移動単位に追従する
+- クロスチャートアスペクトからチャート種別が失われない
+- 期待されるテスト: `test/domain/cross_chart_aspect_test.dart` / `test/presentation/transit_navigation_test.dart`
+
+### 要判断
+
+`D-12`
+
+---
+
+## Phase 6: セカンダリー・プログレス
+
+### 先行
+
+Phase 5
+
+### タスク
+
+- [ ] `SecondaryProgressionCalculator` — progressed date の算出
+- [ ] 1 年の長さの方式（恒星年 / トロピカル年 / ユリウス年）を設定可能にする
+- [ ] progressed date に対して改めてエンジンへ問い合わせる（近似式を使わない）
+- [ ] 二重円描画（内側 Natal / 外側 Progressed）
+- [ ] 対象日の操作（Transit と同じ操作体系）
+- [ ] Progressed Date の詳細表示
+- [ ] Natal × Progressed クロスチャートアスペクト
+- [ ] 上記のテスト
+
+**Progressed Moon を近似式で処理しない。** progressed date を正確に求め、
+その日時に対して Swiss Ephemeris で計算する。
+
+### 完了条件
+
+- progressed date が年長の方式によって変わり、使用した方式が出力に含まれる
+- Progressed Moon がエンジン経由で計算されている（近似式が使われていない）
+- 期待されるテスト: `test/domain/secondary_progression_test.dart`
+
+### 要判断
+
+`D-13` `D-14`
+
+---
+
+## Phase 7: 一覧画面
+
+### 先行
+
+Phase 4（Phase 5・6 と並行可能。ただし一覧にトランジット／プログレスを含めるなら後）
+
+### タスク
+
+- [ ] 一覧画面の切替（天体 / ハウス / アスペクト）
+- [ ] 天体一覧（サイン・度分・ハウス・逆行表示）
+- [ ] 天体詳細（日本語名・サイン・度分秒・黄経・ハウス・逆行・関連アスペクト）
+- [ ] ハウス一覧（12 カスプ）
+- [ ] ハウス詳細（カスプ・サイン・在室天体・在室感受点）
+- [ ] アスペクト詳細（理論角度・実角度・オーブ・分類・from・to）
+
+### 完了条件
+
+- 逆行が明確に表示されている
+- 期待されるテスト: `test/presentation/list_page_test.dart`
+
+### 要判断
+
+`D-15`
+
+---
+
+## Phase 8: AI 出力
+
+### 先行
+
+Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しにできる）
+
+### タスク
+
+- [ ] 日本語テキスト出力
+- [ ] JSON 出力
+- [ ] AI 出力範囲の選択（**表示フィルタとは独立した状態**）
+- [ ] クリップボードコピー
+- [ ] ローカル保存
+
+スキーマは [ai-export-spec.md](ai-export-spec.md)。
+
+### 完了条件
+
+- 表示フィルタで非表示のアスペクトを AI 出力に含められる（逆も可）
+- JSON キー・内部 ID に日本語が含まれない（テストで機械的に確認）
+- 使用した計算方式（ハウス方式・Node・Lilith・Part of Fortune 式・年長）がすべて出力に含まれる
+- 期待されるテスト: `test/application/json_export_test.dart` / `test/application/text_export_test.dart`
+
+### 要判断
+
+`D-16` `D-17`
+
+---
+
+## ループ運用
+
+ループで回す場合の手順。**1 イテレーション = 1 タスク**（上のチェックボックス 1 個）。
+
+### イテレーションの開始時
+
+1. このファイルの進捗表で現在の Phase を確認する
+2. 該当 Phase の節を読み、未チェックの先頭タスクを取る
+3. その Phase の「要判断」を [decisions.md](decisions.md) で確認する
+4. **未回答の判断がそのタスクに関わる場合、実装せず停止して報告する**
+   （2026-10-06 時点で `D-01`〜`D-17` は全件回答済み。
+   新しい判断が必要になったら `D-18` 以降として追記し、回答を得るまで停止する）
+5. 数値・角度・式が必要なら `astrology-reference` skill を読む
+
+### イテレーションの終了時
+
+1. `flutter analyze` 警告ゼロ、`flutter test` 全通過（フックが強制する）
+2. このファイルのチェックボックスを更新する
+3. Phase の全タスクが完了したら、完了条件を確認して進捗表の状態を更新する
+
+### 停止して人に聞くこと
+
+ループが自分で決めてはいけないもの。
+
+- **占星術の流派が分かれる事項** — [decisions.md](decisions.md) に未回答として残っているもの全部
+- **オーブ・許容誤差を広げる必要が生じたとき** — 緩めずに停止する
+- **fixture に無い値が必要になったとき** — 実機プローブが必要。値を書かずに報告して停止する
+- **外部照合の転記** — 外部サイトの目視が必要なので人の作業
+- **層境界テストの禁止リストを外す必要が生じたとき**
+- **Phase の順序を飛ばす判断**
+
+### 進捗の更新以外でこのファイルを書き換えないこと
+
+Phase の内容・完了条件・タスクの増減は設計変更なので、ループの中で勝手に行わない。
+要件の読み替えが必要になったら停止して報告する。

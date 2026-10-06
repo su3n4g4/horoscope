@@ -10,6 +10,10 @@
 ///
 /// 出力された JSON をフィクスチャ開始／終了マーカーの間から取り出し、
 /// test/fixtures/reference_ephemeris.json に保存する。
+///
+/// 加えて、外部ソース（astro.com 等）と目視照合するための一覧を
+/// COMPARISON_BEGIN / COMPARISON_END の間に出力する。
+/// 照合手順は docs/external-verification.md を参照。
 library;
 
 import 'dart:convert';
@@ -24,14 +28,24 @@ import 'package:horoscope/domain/settings/house_system.dart';
 import 'package:horoscope/infrastructure/ephemeris/sweph_ephemeris_gateway.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/support/sign_notation.dart';
+
 /// 基準となる出生情報。fixture のキーを安定させるため固定値を使う。
+///
+/// 緯度経度は astro.com の表記（38n15 / 140e53）をそのまま度分で書く。
+/// 十進に丸めた値を書くと外部ソースとの照合でわずかな差が出るため、
+/// 分を 60 で割る式のまま保持する。
 const String referenceZoneId = 'Asia/Tokyo';
-const double referenceLatitude = 35.6895;
-const double referenceLongitude = 139.6917;
+const double referenceLatitude = 38.0 + 15.0 / 60.0;
+const double referenceLongitude = 140.0 + 53.0 / 60.0;
 
 /// fixture を標準出力から切り出すためのマーカー。
 const String fixtureBeginMarker = 'FIXTURE_BEGIN';
 const String fixtureEndMarker = 'FIXTURE_END';
+
+/// 外部ソース照合用の一覧を切り出すためのマーカー。
+const String comparisonBeginMarker = 'COMPARISON_BEGIN';
+const String comparisonEndMarker = 'COMPARISON_END';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +56,7 @@ void main() {
   final natalJd = JulianDay.fromUtc(
     TimeZoneService.resolve(
       zoneId: referenceZoneId,
-      localWallClock: DateTime(1994, 11, 15, 17, 42),
+      localWallClock: DateTime(1994, 2, 4, 20, 1),
     ).utc,
   );
   final transitJd = JulianDay.fromUtc(
@@ -201,6 +215,62 @@ void main() {
     );
   });
 
+  test('外部ソース照合用の一覧を出力する', () async {
+    // fixture は小数の黄経なので、astro.com 等の画面表記（`22°45'18" Scorpio`）と
+    // 目視で突き合わせるのが難しい。サイン＋度分秒に整形した表を別に出す。
+    // ここで出した値を test/external/*.json へ転記しておくと、
+    // 以後は flutter test が毎回自動で再照合する。
+    final positions = await gateway.positions(natalJd, EphemerisBody.values);
+    final houses = await gateway.houses(
+      natalJd,
+      latitude: referenceLatitude,
+      longitude: referenceLongitude,
+      system: HouseSystem.placidus,
+    );
+
+    final lines = <String>[
+      '# 基準チャート $referenceZoneId '
+          '${referenceLatitude}N ${referenceLongitude}E',
+      '# natal 1994-02-04T20:01:00 (local wall clock) / JD ${natalJd.value}',
+      '# engine ${gateway.engineInfo.name} ${gateway.engineInfo.version}',
+      '#',
+      '# body / point        sign  d°mm\'ss"      decimal longitude   retro',
+    ];
+
+    for (final body in EphemerisBody.values) {
+      final position = positions[body]!;
+      lines.add(
+        '${body.id.padRight(20)}'
+        '${toSignPosition(position.longitude).toString().padRight(26)}'
+        '${position.longitude.toStringAsFixed(6).padLeft(12)}   '
+        '${position.isRetrograde ? 'R' : '-'}',
+      );
+    }
+
+    // ASC / MC / Vertex はハウス方式に依存しないので照合に使える。
+    // 中間カスプは方式依存なので、照合するなら方式を揃える必要がある。
+    for (final entry in <(String, double)>[
+      ('ascendant', houses.ascendant),
+      ('midheaven', houses.midheaven),
+      ('vertex', houses.vertex),
+    ]) {
+      lines.add(
+        '${entry.$1.padRight(20)}'
+        '${toSignPosition(entry.$2).toString().padRight(26)}'
+        '${entry.$2.toStringAsFixed(6).padLeft(12)}   -',
+      );
+    }
+
+    // ignore: avoid_print
+    print(comparisonBeginMarker);
+    // ignore: avoid_print
+    print(lines.join('\n'));
+    // ignore: avoid_print
+    print(comparisonEndMarker);
+
+    expect(lines.length, EphemerisBody.values.length + 8);
+  });
+
   test('fixture を出力する', () async {
     const allBodies = EphemerisBody.values;
     final positionRows = <Map<String, dynamic>>[];
@@ -258,7 +328,7 @@ void main() {
         'zoneId': referenceZoneId,
         'latitude': referenceLatitude,
         'longitude': referenceLongitude,
-        'natalLocal': '1994-11-15T17:42:00',
+        'natalLocal': '1994-02-04T20:01:00',
         'transitLocal': '2026-09-06T21:00:00',
         'natalJulianDay': natalJd.value,
         'transitJulianDay': transitJd.value,

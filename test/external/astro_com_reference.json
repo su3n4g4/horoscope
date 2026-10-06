@@ -1,0 +1,45 @@
+{
+  "_readme": "外部ソースから手で転記した位置。転記手順と astro.com の設定は docs/external-verification.md を参照。observations / angles が空の間は照合が未実施であることを意味する（test/verification/external_agreement_test.dart が未照合件数を報告する）。",
+  "source": {
+    "name": "astro.com (Astrodienst) 出生図データ書",
+    "kind": "swephBased",
+    "url": null,
+    "retrievedOn": "2026-10-06",
+    "retrievedBy": "ryoko",
+    "note": "型 D2AST / 方法: Astrodienst の PDF から転記。黄経は秒まで表示されるため roundingSlack 不要。リリスは方式表記が無いが、速度 6'40\"/日（= 360°/8.85年 の平均遠地点の移動量）から meanLilith と判別した。平均交点の速度 -3'11\"/日（= 360°/18.6年）も同様に平均交点であることを裏付ける。"
+  },
+  "conditions": {
+    "zoneId": "Asia/Tokyo",
+    "latitude": 38.25,
+    "longitude": 140.88333333333333,
+    "natalLocal": "1994-02-04T20:01:00",
+    "zodiac": "tropical",
+    "houseSystem": "placidus"
+  },
+  "verifiedAgainstEngineVersion": "2.10.03",
+  "toleranceArcminutes": 1.0,
+  "observations": [
+    { "body": "sun", "sign": "aquarius", "degrees": 15, "minutes": 24, "seconds": 5, "retrograde": false },
+    { "body": "moon", "sign": "scorpio", "degrees": 29, "minutes": 52, "seconds": 17, "retrograde": false },
+    { "body": "mercury", "sign": "pisces", "degrees": 3, "minutes": 39, "seconds": 37, "retrograde": false },
+    { "body": "venus", "sign": "aquarius", "degrees": 19, "minutes": 48, "seconds": 32, "retrograde": false },
+    { "body": "mars", "sign": "aquarius", "degrees": 5, "minutes": 40, "seconds": 43, "retrograde": false },
+    { "body": "jupiter", "sign": "scorpio", "degrees": 13, "minutes": 45, "seconds": 40, "retrograde": false },
+    { "body": "saturn", "sign": "pisces", "degrees": 0, "minutes": 45, "seconds": 37, "retrograde": false },
+    { "body": "uranus", "sign": "capricorn", "degrees": 23, "minutes": 35, "seconds": 43, "retrograde": false },
+    { "body": "neptune", "sign": "capricorn", "degrees": 21, "minutes": 44, "seconds": 46, "retrograde": false },
+    { "body": "pluto", "sign": "scorpio", "degrees": 27, "minutes": 53, "seconds": 20, "retrograde": false },
+    { "body": "meanNode", "sign": "scorpio", "degrees": 29, "minutes": 16, "seconds": 21, "retrograde": true },
+    { "body": "trueNode", "sign": "scorpio", "degrees": 29, "minutes": 56, "seconds": 56 },
+    { "body": "meanLilith", "sign": "aries", "degrees": 23, "minutes": 9, "seconds": 58, "retrograde": false },
+    { "body": "chiron", "sign": "virgo", "degrees": 7, "minutes": 40, "seconds": 45, "retrograde": true },
+    { "body": "ceres", "sign": "taurus", "degrees": 0, "minutes": 37, "seconds": 25, "retrograde": false },
+    { "body": "pallas", "sign": "pisces", "degrees": 14, "minutes": 12, "seconds": 17, "retrograde": false },
+    { "body": "juno", "sign": "scorpio", "degrees": 2, "minutes": 14, "seconds": 31, "retrograde": false },
+    { "body": "vesta", "sign": "aries", "degrees": 0, "minutes": 49, "seconds": 3, "retrograde": false }
+  ],
+  "angles": [
+    { "point": "ascendant", "sign": "virgo", "degrees": 22, "minutes": 17, "seconds": 57 },
+    { "point": "midheaven", "sign": "gemini", "degrees": 21, "minutes": 17, "seconds": 11 }
+  ]
+}

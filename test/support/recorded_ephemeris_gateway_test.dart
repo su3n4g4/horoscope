@@ -28,7 +28,7 @@ void main() {
     natalJd = JulianDay.fromUtc(
       TimeZoneService.resolve(
         zoneId: 'Asia/Tokyo',
-        localWallClock: DateTime(1994, 11, 15, 17, 42),
+        localWallClock: DateTime(1994, 2, 4, 20, 1),
       ).utc,
     );
   });
@@ -126,8 +126,8 @@ void main() {
     test('第 1 ハウスカスプが ASC、第 10 ハウスカスプが MC に一致する', () async {
       final houses = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.placidus,
       );
       expect(
@@ -143,8 +143,8 @@ void main() {
     test('対向ハウスが 180° 離れている', () async {
       final houses = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.placidus,
       );
       for (var house = 1; house <= 6; house++) {
@@ -159,8 +159,8 @@ void main() {
     test('ホールサインのカスプはサイン境界に乗る', () async {
       final houses = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.wholeSign,
       );
       for (var house = 1; house <= 12; house++) {
@@ -175,14 +175,14 @@ void main() {
     test('ハウス方式が違えば中間ハウスが変わり、ASC は変わらない', () async {
       final placidus = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.placidus,
       );
       final wholeSign = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.wholeSign,
       );
       expect(placidus.ascendant, closeTo(wholeSign.ascendant, 1e-9));
@@ -195,8 +195,8 @@ void main() {
     test('Vertex は ASC とは別の点', () async {
       final houses = await gateway.houses(
         natalJd,
-        latitude: 35.6895,
-        longitude: 139.6917,
+        latitude: 38.25,
+        longitude: 140.88333333333333,
         system: HouseSystem.placidus,
       );
       expect(

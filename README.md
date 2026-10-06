@@ -5,7 +5,23 @@
 
 ## 現在の状態
 
-**Phase 0（ハーネス）完了。** 天文計算の土台とテスト基盤ができた状態で、占星術ドメインはまだ空。
+**Phase 0（ハーネス）完了、Phase 1 進行中。**
+天文計算の土台とテスト基盤ができた状態で、占星術ドメインはまだ空。
+
+進捗の詳細は [docs/roadmap.md](docs/roadmap.md) にある。**現在地はそこだけに記録している**ので、
+Phase の状況を知りたい場合はこのファイルではなく roadmap を見ること。
+
+## ドキュメント
+
+| ファイル | 内容 |
+| --- | --- |
+| [CLAUDE.md](CLAUDE.md) | 開発の進め方・絶対に守ること・優先順位 |
+| [docs/roadmap.md](docs/roadmap.md) | Phase 構成と現在地 |
+| [docs/decisions.md](docs/decisions.md) | 占星術・UI 上の判断と回答記録 |
+| [docs/domain-model.md](docs/domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
+| [docs/ai-export-spec.md](docs/ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
+| [docs/calculation-spec.md](docs/calculation-spec.md) | 実装済みの天文計算の技術構成 |
+| [docs/external-verification.md](docs/external-verification.md) | 外部ソースとの照合手順 |
 
 ## アーキテクチャ
 
@@ -90,13 +106,30 @@ flutter test integration_test/ephemeris_probe_test.dart
    `test/fixtures/reference_ephemeris.json` に保存すると、
    以降はホスト側テストが実測値に対する回帰を検出できるようになる。
 
-基準チャートは 1994-11-15 17:42 JST / 東京（35.6895N, 139.6917E）に固定してある。
+基準チャートは 1994-02-04 20:01 JST / 仙台（38n15, 140e53）に固定してある。
+緯度経度は astro.com の度分表記をそのまま式（`38.0 + 15.0 / 60.0`）で保持している。
+十進へ丸めた値を書くと外部ソースとの照合でわずかな差が出るため。
 
-### 外部ソースとの突き合わせ
+### 3. 外部ソースとの照合（`flutter test`）— 一度照合したら自動で再確認
 
 天文計算の正確性は、アプリ内テストだけでは最終的に保証できない。
-プローブが出力した黄経を astro.com などの既存ソフトと照合することを推奨する。
-その際、以下は「計算方式の違い」であって誤差ではない点に注意。
+fixture は Swiss Ephemeris 自身の出力なので、fixture に対するテストは
+「前回と同じか」しか検証できないからである。
+
+そこで外部ソース（astro.com / JPL Horizons 等）と一度目視照合し、
+その結果を [test/external/](test/external/) に転記しておく。
+以後は [`external_agreement_test.dart`](test/verification/external_agreement_test.dart)
+が `flutter test` のたびに自動で再照合する。
+
+実機プローブは照合用に、サイン＋度分秒へ整形した一覧を
+`COMPARISON_BEGIN` 〜 `COMPARISON_END` に出力する。
+
+手順・JSON 書式・許容誤差の根拠は
+[docs/external-verification.md](docs/external-verification.md) にまとめてある。
+
+**転記が 0 件の間は外部照合は未実施。** その状態を `flutter test` が毎回報告する。
+
+照合の際、以下は「計算方式の違い」であって誤差ではない点に注意。
 
 - 視位置（apparent）か幾何学的位置か — 本アプリは Swiss Ephemeris 既定の視位置
 - トロピカルかサイデリアルか — 本アプリの既定はトロピカル
