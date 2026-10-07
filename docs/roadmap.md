@@ -11,7 +11,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | --- | --- |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
-| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-17` 全件回答済み**） |
+| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-18` 全件回答済み**） |
 | [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
@@ -23,8 +23,8 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | Phase | 内容 | 状態 |
 | --- | --- | --- |
 | [0](#phase-0-ハーネス) | ハーネス（構成・エンジン接続・テスト基盤） | **完了** |
-| [1](#phase-1-ネイタルの土台) | ネイタルの土台（ドメインモデル・主要10天体・アングル） | **進行中** |
-| [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | 未着手 |
+| [1](#phase-1-ネイタルの土台) | ネイタルの土台（ドメインモデル・主要10天体・アングル） | **完了** |
+| [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | **次はここ** |
 | [3](#phase-3-アスペクト) | アスペクト | 未着手 |
 | [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | 未着手 |
 | [5](#phase-5-トランジット) | トランジット | 未着手 |
@@ -89,8 +89,8 @@ Phase 0
 - [x] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
 - [x] `HoroscopeChart`（ネイタル分のみ）
 - [x] DSC / IC の導出（ASC / MC から +180°）
-- [ ] `NatalChartCalculator`
-- [ ] 上記の Unit Test
+- [x] `NatalChartCalculator`
+- [x] 上記の Unit Test
 
 設計の詳細は [domain-model.md](domain-model.md)。
 
