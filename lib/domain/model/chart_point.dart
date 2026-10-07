@@ -10,9 +10,12 @@ library;
 
 import '../../core/angle.dart';
 import '../ephemeris/ephemeris_body.dart';
+import '../settings/lilith_type.dart';
+import '../settings/lunar_node_type.dart';
 import 'angle_kind.dart';
 import 'chart_point_ref.dart';
 import 'chart_type.dart';
+import 'lunar_node_direction.dart';
 import 'zodiac_sign.dart';
 
 /// 在室ハウス番号の下限・上限。
@@ -50,18 +53,39 @@ sealed class ChartPoint {
       ChartPointRef(chartType: chartType, pointId: id);
 }
 
+/// 黄経速度を持つ感受点。
+///
+/// 天体・小惑星・ノード・Lilith のように**実際に動くもの**がここに入る。
+/// アングルや Part of Fortune は計算上の点で動きを持たないため含めない。
+sealed class MovingChartPoint extends ChartPoint {
+  MovingChartPoint({
+    required super.longitude,
+    required this.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  /// 黄経の日変化量（度／日）。
+  final double longitudeSpeedPerDay;
+
+  /// 逆行しているか。
+  ///
+  /// 黄経速度が負であること、という**天文学的事実**による判定。
+  /// 「逆行天体のオーブを狭める」といった占星術的慣習はここに含めない。
+  bool get isRetrograde => longitudeSpeedPerDay < 0;
+}
+
 /// 主要 10 天体の位置。
 ///
 /// キロンと小惑星は別の型（Phase 2 の `AsteroidPosition`）で扱う。
 /// 計算エンジンの識別子としては同じ [EphemerisBody] だが、
 /// 占星術上の分類が違うため型を分ける。
-final class PlanetPosition extends ChartPoint {
+final class PlanetPosition extends MovingChartPoint {
   PlanetPosition({
     required this.body,
     required super.longitude,
     required this.latitude,
     required this.distanceAu,
-    required this.longitudeSpeedPerDay,
+    required super.longitudeSpeedPerDay,
     super.house,
   }) {
     if (!majorPlanets.contains(body)) {
@@ -95,15 +119,6 @@ final class PlanetPosition extends ChartPoint {
   /// 地心距離（天文単位）。
   final double distanceAu;
 
-  /// 黄経の日変化量（度／日）。
-  final double longitudeSpeedPerDay;
-
-  /// 逆行しているか。
-  ///
-  /// 黄経速度が負であること、という**天文学的事実**による判定。
-  /// 「逆行天体のオーブを狭める」といった占星術的慣習はここに含めない。
-  bool get isRetrograde => longitudeSpeedPerDay < 0;
-
   @override
   String get id => body.id;
 
@@ -111,6 +126,83 @@ final class PlanetPosition extends ChartPoint {
   String toString() => 'PlanetPosition(${body.id}, '
       '${sign.id} $degreeInSign°, house: $house, '
       'retrograde: $isRetrograde)';
+}
+
+/// 月のノード（ノースノード / サウスノード）の位置。
+///
+/// チャート上の感受点としては「ノース」「サウス」の 2 つだが、
+/// エンジンへの問い合わせ先は計算方式（True / Mean）で変わる。
+/// **どちらの方式で出した値かを [nodeType] が保持する。**
+final class LunarNodePosition extends MovingChartPoint {
+  LunarNodePosition({
+    required this.direction,
+    required this.nodeType,
+    required super.longitude,
+    required super.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  /// サウスノードを導出する。
+  ///
+  /// エンジンはサウスノードを返さないので、ノースノードの 180° 反対として扱う。
+  /// 速度はノード軸が一体で動くため同じ値を引き継ぐ。
+  factory LunarNodePosition.southOf(LunarNodePosition north, {int? house}) {
+    if (north.direction != LunarNodeDirection.north) {
+      throw ArgumentError.value(
+        north.direction,
+        'north',
+        'サウスノードはノースノードから導出します',
+      );
+    }
+    return LunarNodePosition(
+      direction: LunarNodeDirection.south,
+      nodeType: north.nodeType,
+      longitude: north.longitude + halfCircleDegrees,
+      longitudeSpeedPerDay: north.longitudeSpeedPerDay,
+      house: house,
+    );
+  }
+
+  final LunarNodeDirection direction;
+
+  /// 使用した計算方式。保存データと AI 出力に含める。
+  final LunarNodeType nodeType;
+
+  /// エンジンの戻り値ではなく 180° で導出した側か。
+  bool get isDerived => direction.isDerived;
+
+  @override
+  String get id => direction.id;
+
+  @override
+  String toString() => 'LunarNodePosition(${direction.id}, ${nodeType.id}, '
+      '${sign.id} $degreeInSign°, house: $house)';
+}
+
+/// Black Moon Lilith の位置。
+///
+/// チャート上の感受点は 1 つだが、方式によって**最大 30° 程度ずれる**。
+/// **どの方式で出した値かを [type] が保持する。**これが無いと数値を解釈できない。
+final class LilithPosition extends MovingChartPoint {
+  LilithPosition({
+    required this.type,
+    required super.longitude,
+    required super.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  /// チャート上の感受点としての内部 ID。方式によらず 1 つ。
+  static const String pointId = 'lilith';
+
+  /// 使用した計算方式。保存データと AI 出力に含める。
+  final LilithType type;
+
+  @override
+  String get id => pointId;
+
+  @override
+  String toString() => 'LilithPosition(${type.id}, '
+      '${sign.id} $degreeInSign°, house: $house)';
 }
 
 /// アングル（ASC / MC / DSC / IC / Vertex / Anti-Vertex）の位置。
