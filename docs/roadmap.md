@@ -84,8 +84,9 @@ Phase 0
 - [x] `BirthData` — 名前・生年月日時・出生地・緯度経度・IANA タイムゾーン
 - [x] `ChartType` — `natal` / `transit` / `progressed`
 - [x] `ChartPointRef` — チャート種別 + 感受点 ID の参照（クロスチャート用）
-- [ ] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
+- [x] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
 - [ ] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
+      — **MC / IC のハウス決定は `D-18` の回答待ち**
 - [ ] `HoroscopeChart`（ネイタル分のみ）
 - [ ] DSC / IC の導出（ASC / MC から +180°）
 - [ ] `NatalChartCalculator`
@@ -102,7 +103,7 @@ Phase 0
 
 ### 要判断
 
-[decisions.md](decisions.md) の `D-01` `D-02` `D-03`
+[decisions.md](decisions.md) の `D-01` `D-02` `D-03` `D-18`（**`D-18` は未回答**）
 
 ---
 
