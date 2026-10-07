@@ -10,6 +10,15 @@ import '../../domain/model/chart_type.dart';
 
 import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/house_system.dart';
+import '../../domain/settings/lilith_type.dart';
+import '../../domain/settings/lunar_node_type.dart';
+import '../../domain/settings/part_of_fortune_formula.dart';
+
+/// Part of Fortune の計算方式の日本語表示名。
+const Map<PartOfFortuneFormula, String> partOfFortuneFormulaLabelsJa = {
+  PartOfFortuneFormula.dayNightSwitching: '昼夜切替',
+  PartOfFortuneFormula.fixedDayFormula: '固定（昼式）',
+};
 
 /// アングルの日本語表示名。
 const Map<AngleKind, String> angleKindLabelsJa = {
@@ -91,3 +100,15 @@ String labelOfZodiacSign(ZodiacSign sign) => zodiacSignLabelsJa[sign] ?? sign.id
 String labelOfChartType(ChartType type) => chartTypeLabelsJa[type] ?? type.id;
 
 String labelOfAngleKind(AngleKind kind) => angleKindLabelsJa[kind] ?? kind.id;
+
+/// ノードの計算方式の表示名。
+///
+/// 方式名と天体名が同じ文字列（「トゥルーノード」等）なので、
+/// 対応表を 2 つ持たずに [ephemerisBodyLabelsJa] を引き直す。
+String labelOfLunarNodeType(LunarNodeType type) => labelOfBody(type.body);
+
+/// Lilith の計算方式の表示名。[labelOfLunarNodeType] と同じ理由で委譲する。
+String labelOfLilithType(LilithType type) => labelOfBody(type.body);
+
+String labelOfPartOfFortuneFormula(PartOfFortuneFormula formula) =>
+    partOfFortuneFormulaLabelsJa[formula] ?? formula.id;

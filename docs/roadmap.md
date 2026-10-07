@@ -115,7 +115,7 @@ Phase 1
 
 ### タスク
 
-- [ ] `LunarNodeType` / `LilithType` / `PartOfFortuneFormula` の設定 enum
+- [x] `LunarNodeType` / `LilithType` / `PartOfFortuneFormula` の設定 enum
 - [ ] `LunarNodePosition`（North / South。South は選択した North の +180°）
 - [ ] `LilithPosition`（Mean / Osculating の切替。使用方式を保持する）
 - [ ] `AnglePosition` に Vertex / Anti-Vertex を追加
