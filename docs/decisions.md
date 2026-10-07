@@ -85,7 +85,14 @@ CLAUDE.md は「占星術の流派を勝手に決めない」「既定値を選�
 
 ### D-18 MC / IC の在室ハウスをどう決めるか
 
-- **状態**: 未回答
+- **状態**: 回答済み（2026-10-07）
+- **回答**: (a) ハウス方式で分岐する。
+  - 四分割方式（`placidus` / `koch` / `campanus` / `regiomontanus` / `porphyry`）
+    — MC は第 10、IC は第 4 を定義値として使う
+  - 非四分割方式（`wholeSign` / `equal`）— 他の感受点と同じ在室判定を通す
+
+  判定は `HouseCalculator` が行う。`AngleKind.definitionalHouse` は
+  ハウス方式に依存しない ASC / DSC だけを返す。
 - **なぜ出てきたか**: `D-02` で「ASC / MC / DSC / IC は定義上のハウス番号
   1 / 10 / 7 / 4」と決めたが、**MC が第 10 ハウスのカスプと一致するのは
   四分割方式（Placidus / Koch / Campanus / Regiomontanus / Porphyry）だけ**。

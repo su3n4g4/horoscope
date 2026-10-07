@@ -19,6 +19,18 @@ enum HouseSystem {
   /// JSON・保存データ用の内部 ID（英語固定）。
   final String id;
 
+  /// ASC と MC を四分円の起点として分割する方式か。
+  ///
+  /// 四分割方式では MC が第 10 ハウスのカスプ、IC が第 4 ハウスのカスプと
+  /// **定義上一致する**。非四分割方式では一致しない。
+  ///
+  /// - `wholeSign` はサインがそのままハウスなので、MC は第 9〜11 ハウスの
+  ///   どこかに来る
+  /// - `equal` は ASC から 30° ずつ等分するので、MC は第 10 カスプと一致しない
+  ///
+  /// この区別は MC / IC の在室ハウス決定に使う（docs/decisions.md の D-18）。
+  bool get isQuadrant => this != HouseSystem.wholeSign && this != HouseSystem.equal;
+
   static HouseSystem fromId(String id) =>
       values.firstWhere((system) => system.id == id);
 

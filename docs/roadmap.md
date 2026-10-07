@@ -39,6 +39,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 基準チャートの差し替え | **完了**（2026-10-06） | 1994-02-04 20:01 JST / 仙台（38n15, 140e53）。プローブ・fixture・host 側テストすべて更新済み。natal JD = 2449387.959027778 |
 | 外部ソースとの照合（swephBased） | **実施済み**（2026-10-06） | astro.com と 天体 18/20・アングル 2/3 が 1′ 以内で一致。以後 `flutter test` が毎回自動で再照合する |
 | 外部照合の残り | 未照合 2 天体 + Vertex | `osculatingLilith` / `interpolatedLilith` と `vertex` は astro.com の出力に含まれていなかった。[test/external/astro_com_reference.json](../test/external/astro_com_reference.json) に行を足すだけで照合対象になる |
+| 在室ハウスの外部照合 | **未実施（データは入手済み）** | astro.com のデータ書には天体ごとの「室」列があり、18 天体ぶんの在室ハウスを照合できる。`HouseCalculator` の外部検証になる。実施には [external_reference.dart](../test/support/external_reference.dart) の observation に `house` を足す必要がある（ハーネス変更） |
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
 | DST 曖昧時刻の警告表示 | 未配線 | `ResolvedInstant.isAmbiguous` は算出済み。表示は Phase 4 |
 
@@ -85,8 +86,7 @@ Phase 0
 - [x] `ChartType` — `natal` / `transit` / `progressed`
 - [x] `ChartPointRef` — チャート種別 + 感受点 ID の参照（クロスチャート用）
 - [x] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
-- [ ] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
-      — **MC / IC のハウス決定は `D-18` の回答待ち**
+- [x] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
 - [ ] `HoroscopeChart`（ネイタル分のみ）
 - [ ] DSC / IC の導出（ASC / MC から +180°）
 - [ ] `NatalChartCalculator`
@@ -103,7 +103,7 @@ Phase 0
 
 ### 要判断
 
-[decisions.md](decisions.md) の `D-01` `D-02` `D-03` `D-18`（**`D-18` は未回答**）
+[decisions.md](decisions.md) の `D-01` `D-02` `D-03` `D-18`（すべて回答済み）
 
 ---
 
