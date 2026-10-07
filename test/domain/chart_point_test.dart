@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:horoscope/core/angle.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/model/angle_kind.dart';
 import 'package:horoscope/domain/model/chart_point.dart';
@@ -224,6 +225,52 @@ void main() {
     test('id は種別の内部 ID', () {
       for (final kind in AngleKind.values) {
         expect(AnglePosition(kind: kind, longitude: 0.0).id, kind.id);
+      }
+    });
+
+    test('対向アングルを導出できる（DSC / IC / Anti-Vertex）', () {
+      final asc = AnglePosition(kind: AngleKind.ascendant, longitude: 172.3);
+      final dsc = AnglePosition.oppositeOf(asc);
+
+      expect(dsc.kind, AngleKind.descendant);
+      expect(dsc.longitude, closeTo(352.3, 1e-9));
+      expect(dsc.isDerived, isTrue);
+      expect(dsc.house, 7); // 方式によらず定義値
+
+      final mc = AnglePosition(kind: AngleKind.midheaven, longitude: 81.3);
+      final ic = AnglePosition.oppositeOf(mc, house: 4);
+      expect(ic.kind, AngleKind.ic);
+      expect(ic.longitude, closeTo(261.3, 1e-9));
+      expect(ic.house, 4);
+    });
+
+    test('導出時に 360° を跨いでも正規化される', () {
+      final asc = AnglePosition(kind: AngleKind.ascendant, longitude: 350.0);
+      final dsc = AnglePosition.oppositeOf(asc);
+      expect(dsc.longitude, closeTo(170.0, 1e-9));
+    });
+
+    test('2 回導出すると元に戻る', () {
+      for (final longitude in <double>[0.0, 1.5, 179.9, 180.0, 359.9]) {
+        for (final kind in AngleKind.values) {
+          final source = AnglePosition(kind: kind, longitude: longitude);
+          final roundTrip = AnglePosition.oppositeOf(
+            AnglePosition.oppositeOf(source),
+          );
+          expect(roundTrip.kind, source.kind);
+          expect(roundTrip.longitude, closeTo(source.longitude, 1e-9));
+        }
+      }
+    });
+
+    test('導出点と元のアングルは常に 180° 離れる', () {
+      for (double longitude = 0.0; longitude < 360.0; longitude += 7.3) {
+        final asc = AnglePosition(kind: AngleKind.ascendant, longitude: longitude);
+        final dsc = AnglePosition.oppositeOf(asc);
+        expect(
+          separationDegrees(asc.longitude, dsc.longitude),
+          closeTo(180.0, 1e-9),
+        );
       }
     });
 

@@ -126,6 +126,22 @@ final class AnglePosition extends ChartPoint {
     int? house,
   }) : super(house: kind.definitionalHouse ?? house);
 
+  /// 対向のアングルを導出する。
+  ///
+  /// DSC は ASC の、IC は MC の、Anti-Vertex は Vertex の 180° 反対。
+  /// **エンジンへ問い合わせない。** 幾何学的定義から一意に決まるため、
+  /// 問い合わせても同じ値が返るだけで、往復の誤差が増える余地があるだけ。
+  ///
+  /// [house] は導出先が定義上のハウスを持たない場合にだけ使われる
+  /// （IC と Anti-Vertex。DSC は方式によらず第 7 ハウス）。
+  factory AnglePosition.oppositeOf(AnglePosition source, {int? house}) {
+    return AnglePosition(
+      kind: source.kind.opposite,
+      longitude: source.longitude + halfCircleDegrees,
+      house: house,
+    );
+  }
+
   final AngleKind kind;
 
   /// エンジンの戻り値ではなく 180° で導出した点か。
