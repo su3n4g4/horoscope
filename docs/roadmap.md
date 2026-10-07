@@ -87,7 +87,7 @@ Phase 0
 - [x] `ChartPointRef` — チャート種別 + 感受点 ID の参照（クロスチャート用）
 - [x] `ChartPoint` 系の sealed class と `PlanetPosition` / `AnglePosition`
 - [x] `HouseCusp` と `HouseCalculator`（在室ハウス判定。0°/360° 跨ぎを含む）
-- [ ] `HoroscopeChart`（ネイタル分のみ）
+- [x] `HoroscopeChart`（ネイタル分のみ）
 - [ ] DSC / IC の導出（ASC / MC から +180°）
 - [ ] `NatalChartCalculator`
 - [ ] 上記の Unit Test

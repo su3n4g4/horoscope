@@ -1,0 +1,199 @@
+/// 計算済みのホロスコープ 1 枚分。
+///
+/// **使用した計算設定を同梱する。** ハウス方式や座標系が分からない数値は
+/// 後から解釈できないため、計算結果と一緒に持ち歩く。設定を別の場所から
+/// 参照しに行く設計にすると、設定を変えた瞬間に過去の結果の意味が変わる。
+///
+/// Phase 1 ではネイタルの天体とアングルのみ。ノード・Lilith・
+/// Part of Fortune・小惑星は Phase 2、アスペクトは Phase 3 で足す。
+/// そのとき同梱する設定（Node 方式・Lilith 方式・Part of Fortune 式・
+/// プログレスの年長）もここへ増やす。
+library;
+
+import '../../core/julian_day.dart';
+import '../ephemeris/ephemeris_body.dart';
+import '../ephemeris/ephemeris_gateway.dart';
+import '../settings/house_system.dart';
+import 'angle_kind.dart';
+import 'birth_data.dart';
+import 'chart_point.dart';
+import 'chart_type.dart';
+import 'house_cusp.dart';
+
+class HoroscopeChart {
+  HoroscopeChart({
+    required this.chartType,
+    required this.birthData,
+    required this.julianDay,
+    required this.planets,
+    required this.angles,
+    required this.cusps,
+    required this.houseSystem,
+    this.zodiac = Zodiac.tropical,
+    this.targetDateTime,
+    this.progressedDateTime,
+  }) {
+    _requireCusps(cusps);
+    _requireNoDuplicateBodies(planets);
+    _requireNoDuplicateAngles(angles);
+
+    // 対象日時の有無はチャート種別から決まる。ネイタルの日時は birthData 側に
+    // あるので targetDateTime は持たない。
+    final hasTarget = targetDateTime != null;
+    if (hasTarget != chartType.hasTargetDateTime) {
+      throw ArgumentError.value(
+        targetDateTime,
+        'targetDateTime',
+        chartType.hasTargetDateTime
+            ? '${chartType.id} には対象日時が必要です'
+            : '${chartType.id} は対象日時を持ちません',
+      );
+    }
+    if (targetDateTime != null && !targetDateTime!.isUtc) {
+      throw ArgumentError.value(
+        targetDateTime,
+        'targetDateTime',
+        'UTC の DateTime である必要があります',
+      );
+    }
+    if (progressedDateTime != null) {
+      if (chartType != ChartType.progressed) {
+        throw ArgumentError.value(
+          progressedDateTime,
+          'progressedDateTime',
+          'progressed 以外では progressed date を持ちません',
+        );
+      }
+      if (!progressedDateTime!.isUtc) {
+        throw ArgumentError.value(
+          progressedDateTime,
+          'progressedDateTime',
+          'UTC の DateTime である必要があります',
+        );
+      }
+    }
+  }
+
+  final ChartType chartType;
+
+  /// もとになった出生情報。トランジット・プログレスでも必要（ハウスの基準地点
+  /// と、クロスチャートの相手がネイタルであるため）。
+  final BirthData birthData;
+
+  /// このチャートの計算に使ったユリウス日（UT 基準）。
+  final JulianDay julianDay;
+
+  /// 対象日時（UTC）。ネイタルでは null。
+  final DateTime? targetDateTime;
+
+  /// セカンダリー・プログレスで実際に計算した日時（UTC）。
+  /// progressed 以外では null。
+  final DateTime? progressedDateTime;
+
+  final List<PlanetPosition> planets;
+  final List<AnglePosition> angles;
+
+  /// 第 1〜12 ハウスのカスプ。
+  final List<HouseCusp> cusps;
+
+  /// 使用したハウス方式。
+  final HouseSystem houseSystem;
+
+  /// 使用した黄道。既定はトロピカル。
+  final Zodiac zodiac;
+
+  /// 天体とアングルをまとめて走査する。
+  ///
+  /// Phase 2 以降で感受点が増えたらここに足す。
+  Iterable<ChartPoint> get points => <ChartPoint>[...planets, ...angles];
+
+  /// 内部 ID で感受点を引く。見つからなければ null。
+  ChartPoint? pointById(String id) {
+    for (final point in points) {
+      if (point.id == id) return point;
+    }
+    return null;
+  }
+
+  /// 天体を引く。計算対象に含まれていなければ null。
+  PlanetPosition? planetOf(EphemerisBody body) {
+    for (final planet in planets) {
+      if (planet.body == body) return planet;
+    }
+    return null;
+  }
+
+  /// アングルを引く。計算対象に含まれていなければ null。
+  AnglePosition? angleOf(AngleKind kind) {
+    for (final angle in angles) {
+      if (angle.kind == kind) return angle;
+    }
+    return null;
+  }
+
+  /// ハウス番号（1〜12）でカスプを引く。
+  HouseCusp cuspOf(int house) {
+    if (house < minHouseNumber || house > maxHouseNumber) {
+      throw ArgumentError.value(house, 'house', 'ハウス番号は 1〜12 です');
+    }
+    return cusps[house - 1];
+  }
+
+  /// そのハウスに在室している感受点。
+  List<ChartPoint> pointsInHouse(int house) {
+    if (house < minHouseNumber || house > maxHouseNumber) {
+      throw ArgumentError.value(house, 'house', 'ハウス番号は 1〜12 です');
+    }
+    return points.where((point) => point.house == house).toList();
+  }
+
+  static void _requireCusps(List<HouseCusp> cusps) {
+    if (cusps.length != houseCount) {
+      throw ArgumentError.value(
+        cusps.length,
+        'cusps',
+        'カスプは $houseCount 件である必要があります',
+      );
+    }
+    for (var index = 0; index < houseCount; index++) {
+      if (cusps[index].house != index + 1) {
+        throw ArgumentError.value(
+          cusps[index].house,
+          'cusps[$index].house',
+          'カスプは第 1 ハウスから順に並べてください',
+        );
+      }
+    }
+  }
+
+  static void _requireNoDuplicateBodies(List<PlanetPosition> planets) {
+    final seen = <EphemerisBody>{};
+    for (final planet in planets) {
+      if (!seen.add(planet.body)) {
+        throw ArgumentError.value(
+          planet.body,
+          'planets',
+          '同じ天体が重複しています',
+        );
+      }
+    }
+  }
+
+  static void _requireNoDuplicateAngles(List<AnglePosition> angles) {
+    final seen = <AngleKind>{};
+    for (final angle in angles) {
+      if (!seen.add(angle.kind)) {
+        throw ArgumentError.value(
+          angle.kind,
+          'angles',
+          '同じアングルが重複しています',
+        );
+      }
+    }
+  }
+
+  @override
+  String toString() => 'HoroscopeChart(${chartType.id}, '
+      'JD ${julianDay.value}, ${houseSystem.id}, ${zodiac.id}, '
+      '天体 ${planets.length} 件, アングル ${angles.length} 件)';
+}
