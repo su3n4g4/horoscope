@@ -139,22 +139,66 @@ void main() {
       chart = await calculator.calculate(birthData: birthData);
     });
 
-    test('ASC / MC / DSC / IC の 4 件がそろう', () {
-      expect(chart.angles, hasLength(4));
+    test('6 アングルすべてがそろう', () {
+      expect(chart.angles, hasLength(6));
       expect(
         chart.angles.map((angle) => angle.kind).toSet(),
-        {
-          AngleKind.ascendant,
-          AngleKind.midheaven,
-          AngleKind.descendant,
-          AngleKind.ic,
-        },
+        AngleKind.values.toSet(),
       );
     });
 
-    test('Vertex はまだ含まれない（Phase 2）', () {
-      expect(chart.angleOf(AngleKind.vertex), isNull);
-      expect(chart.angleOf(AngleKind.antiVertex), isNull);
+    test('Vertex は ASC とは別の点', () {
+      // 西の地平線と黄道の交点であって、ASC の反対ではない。
+      final ascendant = chart.angleOf(AngleKind.ascendant)!;
+      final vertex = chart.angleOf(AngleKind.vertex)!;
+
+      expect(
+        separationDegrees(ascendant.longitude, vertex.longitude),
+        greaterThan(1e-6),
+      );
+      expect(
+        separationDegrees(ascendant.longitude, vertex.longitude),
+        isNot(closeTo(180.0, 1e-6)),
+        reason: 'Vertex が DSC と同じ位置になっている',
+      );
+    });
+
+    test('Vertex と Anti-Vertex が 180° 離れる', () {
+      final vertex = chart.angleOf(AngleKind.vertex)!;
+      final antiVertex = chart.angleOf(AngleKind.antiVertex)!;
+
+      expect(
+        separationDegrees(vertex.longitude, antiVertex.longitude),
+        closeTo(180.0, 1e-9),
+      );
+      expect(vertex.isDerived, isFalse);
+      expect(antiVertex.isDerived, isTrue);
+    });
+
+    test('Vertex と Anti-Vertex は在室判定でハウスが決まる', () {
+      // 定義上のハウスを持たないので、他の感受点と同じ判定を通す。
+      const houseCalculator = HouseCalculator();
+      for (final kind in <AngleKind>[AngleKind.vertex, AngleKind.antiVertex]) {
+        final angle = chart.angleOf(kind)!;
+        expect(
+          angle.house,
+          houseCalculator.houseOf(angle.longitude, chart.cusps),
+          reason: kind.id,
+        );
+      }
+    });
+
+    test('Vertex が fixture の実測値と一致する', () async {
+      final houses = await gateway.houses(
+        chart.julianDay,
+        latitude: birthData.latitude,
+        longitude: birthData.longitude,
+        system: HouseSystem.placidus,
+      );
+      expect(
+        chart.angleOf(AngleKind.vertex)!.longitude,
+        closeTo(houses.vertex, 1e-9),
+      );
     });
 
     test('DSC と IC は導出点として印がつく', () {

@@ -9,8 +9,8 @@
 ///   → EphemerisGateway           … 天体位置とハウス
 /// ```
 ///
-/// Phase 1 の対象は主要 10 天体と ASC / MC / DSC / IC。
-/// Vertex・ノード・Lilith・Part of Fortune・小惑星は Phase 2 で足す。
+/// 現在の対象は主要 10 天体と ASC / MC / DSC / IC / Vertex / Anti-Vertex。
+/// ノード・Lilith・Part of Fortune・小惑星は Phase 2 の後続タスクで足す。
 library;
 
 import '../../core/julian_day.dart';
@@ -41,12 +41,16 @@ class NatalChartCalculator {
     EphemerisBody.values.where(PlanetPosition.majorPlanets.contains),
   );
 
-  /// Phase 1 で組み立てるアングル。
+  /// エンジンが直接返すアングル。
   ///
-  /// ASC と MC はエンジンの戻り値、DSC と IC はそこから 180° で導出する。
+  /// 対向（DSC / IC / Anti-Vertex）はここから 180° で導出するので含めない。
+  ///
+  /// Vertex は西の地平線と黄道の交点で、**ASC の反対ではない**独立した点。
+  /// ハウス方式に依存しないため、ASC / MC と同じく外部ソースとの照合に使える。
   static const List<AngleKind> engineAngles = <AngleKind>[
     AngleKind.ascendant,
     AngleKind.midheaven,
+    AngleKind.vertex,
   ];
 
   Future<HoroscopeChart> calculate({
@@ -126,6 +130,7 @@ class NatalChartCalculator {
       final longitude = switch (kind) {
         AngleKind.ascendant => houses.ascendant,
         AngleKind.midheaven => houses.midheaven,
+        AngleKind.vertex => houses.vertex,
         _ => throw StateError('${kind.id} はエンジンから直接取得しません'),
       };
 
