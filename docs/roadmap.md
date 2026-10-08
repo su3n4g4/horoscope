@@ -119,7 +119,7 @@ Phase 1
 - [x] `LunarNodePosition`（North / South。South は選択した North の +180°）
 - [x] `LilithPosition`（Mean / Osculating の切替。使用方式を保持する）
 - [x] `AnglePosition` に Vertex / Anti-Vertex を追加
-- [ ] `PartOfFortunePosition` と昼夜判定（使用した昼夜フラグを保持する）
+- [x] `PartOfFortunePosition` と昼夜判定（使用した昼夜フラグを保持する）
 - [ ] `AsteroidType` と `AsteroidPosition`（Ceres / Pallas / Juno / Vesta）
 - [ ] Chiron
 - [ ] `PointCalculator`

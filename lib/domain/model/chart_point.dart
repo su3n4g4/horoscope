@@ -12,6 +12,7 @@ import '../../core/angle.dart';
 import '../ephemeris/ephemeris_body.dart';
 import '../settings/lilith_type.dart';
 import '../settings/lunar_node_type.dart';
+import '../settings/part_of_fortune_formula.dart';
 import 'angle_kind.dart';
 import 'chart_point_ref.dart';
 import 'chart_type.dart';
@@ -203,6 +204,93 @@ final class LilithPosition extends MovingChartPoint {
   @override
   String toString() => 'LilithPosition(${type.id}, '
       '${sign.id} $degreeInSign°, house: $house)';
+}
+
+/// Part of Fortune（パート・オブ・フォーチュン）の位置。
+///
+/// アラビックパートの一種で、**完全に占星術的な構成物**。天体ではないので
+/// 速度を持たず、[MovingChartPoint] には属さない。
+///
+/// 計算式に流派があるため、**使用した式と昼夜の判定結果を保持する。**
+/// 昼夜の境界付近では流派によって結果が分かれるので、どちらで計算したかが
+/// 分からないと受け取った側が解釈できない。
+final class PartOfFortunePosition extends ChartPoint {
+  PartOfFortunePosition({
+    required this.formula,
+    required this.isDayChart,
+    required super.longitude,
+    super.house,
+  });
+
+  /// ASC・太陽・月から算出する。
+  ///
+  /// 昼: `ASC + Moon - Sun` ／ 夜: `ASC + Sun - Moon`
+  /// （[PartOfFortuneFormula.fixedDayFormula] では昼夜によらず昼式）
+  ///
+  /// 固定式でも昼夜の判定自体は行って [isDayChart] に残す。
+  /// どちらの条件で出した値かを後から確認できるようにするため。
+  factory PartOfFortunePosition.from({
+    required PartOfFortuneFormula formula,
+    required double ascendantLongitude,
+    required double sunLongitude,
+    required double moonLongitude,
+    int? house,
+  }) {
+    final isDay = isDayChartFor(
+      ascendantLongitude: ascendantLongitude,
+      sunLongitude: sunLongitude,
+    );
+    final useDayFormula = isDay || !formula.dependsOnSect;
+
+    final longitude = useDayFormula
+        ? ascendantLongitude + moonLongitude - sunLongitude
+        : ascendantLongitude + sunLongitude - moonLongitude;
+
+    return PartOfFortunePosition(
+      formula: formula,
+      isDayChart: isDay,
+      longitude: longitude,
+      house: house,
+    );
+  }
+
+  /// チャート上の感受点としての内部 ID。
+  static const String pointId = 'partOfFortune';
+
+  /// 太陽が地平線より上にあるか（= 昼のチャートか）。
+  ///
+  /// ハウス方式に依存しない判定（docs/decisions.md の D-05）。
+  /// 根拠は**ハウスの定義そのもの**であって流派ではない。
+  ///
+  /// - 第 1 ハウスは ASC から始まり、黄道の進行方向へ第 6 ハウスまで続く。
+  ///   この半球（ASC から 180° 先まで）が**地平線より下**
+  /// - 第 7 ハウスは DSC から始まり、第 12 ハウスまでが**地平線より上**
+  ///
+  /// したがって ASC からの進行方向の距離が 180° 以上なら昼。
+  ///
+  /// 境界（太陽がちょうど ASC や DSC の上）は、既に採用している
+  /// 「カスプ以上はそのカスプが始めるハウス」の慣習に揃える。
+  /// 太陽が DSC ちょうど → 第 7 ハウス → 昼。ASC ちょうど → 第 1 ハウス → 夜。
+  static bool isDayChartFor({
+    required double ascendantLongitude,
+    required double sunLongitude,
+  }) {
+    final offset = normalizeDegrees(sunLongitude - ascendantLongitude);
+    return offset >= halfCircleDegrees;
+  }
+
+  /// 使用した計算式。
+  final PartOfFortuneFormula formula;
+
+  /// 判定に使った昼夜フラグ。固定式のときも記録する。
+  final bool isDayChart;
+
+  @override
+  String get id => pointId;
+
+  @override
+  String toString() => 'PartOfFortunePosition(${formula.id}, '
+      '${isDayChart ? '昼' : '夜'}, ${sign.id} $degreeInSign°, house: $house)';
 }
 
 /// アングル（ASC / MC / DSC / IC / Vertex / Anti-Vertex）の位置。
