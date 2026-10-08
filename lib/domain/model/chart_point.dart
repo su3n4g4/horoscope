@@ -14,6 +14,7 @@ import '../settings/lilith_type.dart';
 import '../settings/lunar_node_type.dart';
 import '../settings/part_of_fortune_formula.dart';
 import 'angle_kind.dart';
+import 'asteroid_type.dart';
 import 'chart_point_ref.dart';
 import 'chart_type.dart';
 import 'lunar_node_direction.dart';
@@ -75,17 +76,36 @@ sealed class MovingChartPoint extends ChartPoint {
   bool get isRetrograde => longitudeSpeedPerDay < 0;
 }
 
-/// 主要 10 天体の位置。
+/// エンジンが黄緯と地心距離まで返す天体の位置。
 ///
-/// キロンと小惑星は別の型（Phase 2 の `AsteroidPosition`）で扱う。
-/// 計算エンジンの識別子としては同じ [EphemerisBody] だが、
-/// 占星術上の分類が違うため型を分ける。
-final class PlanetPosition extends MovingChartPoint {
-  PlanetPosition({
-    required this.body,
+/// 主要 10 天体・小惑星・Chiron が属する。ノードと Lilith は軌道上の計算点で
+/// 距離を持たないため、[MovingChartPoint] どまりでここには入らない。
+sealed class BodyPosition extends MovingChartPoint {
+  BodyPosition({
     required super.longitude,
     required this.latitude,
     required this.distanceAu,
+    required super.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  /// 黄緯（度）。
+  final double latitude;
+
+  /// 地心距離（天文単位）。
+  final double distanceAu;
+}
+
+/// 主要 10 天体の位置。
+///
+/// キロンと小惑星は別の型で扱う。計算エンジンの識別子としては同じ
+/// [EphemerisBody] だが、占星術上の分類が違うため型を分ける。
+final class PlanetPosition extends BodyPosition {
+  PlanetPosition({
+    required this.body,
+    required super.longitude,
+    required super.latitude,
+    required super.distanceAu,
     required super.longitudeSpeedPerDay,
     super.house,
   }) {
@@ -114,12 +134,6 @@ final class PlanetPosition extends MovingChartPoint {
 
   final EphemerisBody body;
 
-  /// 黄緯（度）。
-  final double latitude;
-
-  /// 地心距離（天文単位）。
-  final double distanceAu;
-
   @override
   String get id => body.id;
 
@@ -127,6 +141,58 @@ final class PlanetPosition extends MovingChartPoint {
   String toString() => 'PlanetPosition(${body.id}, '
       '${sign.id} $degreeInSign°, house: $house, '
       'retrograde: $isRetrograde)';
+}
+
+/// 小惑星（セレス / パラス / ジュノー / ベスタ）の位置。
+///
+/// 表示 ON/OFF とアスペクト計算対象の ON/OFF を**別々に**設定できるようにする
+/// 想定（`astrology-reference` skill）。その設定自体は Phase 4。
+final class AsteroidPosition extends BodyPosition {
+  AsteroidPosition({
+    required this.asteroidType,
+    required super.longitude,
+    required super.latitude,
+    required super.distanceAu,
+    required super.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  final AsteroidType asteroidType;
+
+  @override
+  String get id => asteroidType.id;
+
+  @override
+  String toString() => 'AsteroidPosition(${asteroidType.id}, '
+      '${sign.id} $degreeInSign°, house: $house, '
+      'retrograde: $isRetrograde)';
+}
+
+/// キロンの位置。
+///
+/// ケンタウルス族で、4 大小惑星とは別扱いにする。[ai-export-spec] でも
+/// 出力を分けており、表示 ON/OFF も小惑星とは独立した設定になる。
+final class ChironPosition extends BodyPosition {
+  ChironPosition({
+    required super.longitude,
+    required super.latitude,
+    required super.distanceAu,
+    required super.longitudeSpeedPerDay,
+    super.house,
+  });
+
+  /// チャート上の感受点としての内部 ID。
+  static const String pointId = 'chiron';
+
+  /// 計算エンジンへの問い合わせ先。
+  static const EphemerisBody body = EphemerisBody.chiron;
+
+  @override
+  String get id => pointId;
+
+  @override
+  String toString() => 'ChironPosition(${sign.id} $degreeInSign°, '
+      'house: $house, retrograde: $isRetrograde)';
 }
 
 /// 月のノード（ノースノード / サウスノード）の位置。

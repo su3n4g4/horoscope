@@ -120,8 +120,8 @@ Phase 1
 - [x] `LilithPosition`（Mean / Osculating の切替。使用方式を保持する）
 - [x] `AnglePosition` に Vertex / Anti-Vertex を追加
 - [x] `PartOfFortunePosition` と昼夜判定（使用した昼夜フラグを保持する）
-- [ ] `AsteroidType` と `AsteroidPosition`（Ceres / Pallas / Juno / Vesta）
-- [ ] Chiron
+- [x] `AsteroidType` と `AsteroidPosition`（Ceres / Pallas / Juno / Vesta）
+- [x] Chiron
 - [ ] `PointCalculator`
 - [ ] 上記の Unit Test
 

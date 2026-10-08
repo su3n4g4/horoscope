@@ -80,6 +80,21 @@ sealed class で分岐させる。共通で持つもの:
 | `LilithPosition` | `LilithType` |
 | `PartOfFortunePosition` | `PartOfFortuneFormula`・判定に使った昼夜フラグ |
 | `AsteroidPosition` | `AsteroidType`・`isRetrograde` |
+| `ChironPosition` | （種別を持たない単一の点） |
+
+共通フィールドの重複を避けるため、`ChartPoint` の下に 2 段の中間クラスを置く。
+どちらも `sealed` で、種類はこのライブラリ内に閉じている。
+
+```
+ChartPoint                  longitude / house / sign / degreeInSign / id
+└── MovingChartPoint        + longitudeSpeedPerDay / isRetrograde
+    └── BodyPosition        + latitude / distanceAu
+```
+
+| 階層 | 属するもの | 属さないもの |
+| --- | --- | --- |
+| `MovingChartPoint` | 天体・小惑星・Chiron・ノード・Lilith | アングル、Part of Fortune（動かない計算点） |
+| `BodyPosition` | 天体・小惑星・Chiron | ノード・Lilith（軌道上の計算点で距離を持たない） |
 
 `ChartPointRef` は**アスペクトが参照するための軽い識別子**。
 `ChartType` + 感受点 ID の組で、位置の値は持たない。
@@ -128,7 +143,9 @@ sealed class で分岐させる。共通で持つもの:
 | `LunarNodeType` | `trueNode` / `meanNode` | `trueNode` |
 | `LilithType` | `meanLilith` / `osculatingLilith` / `interpolatedLilith` | 要判断（`decisions.md` `D-04`） |
 | `PartOfFortuneFormula` | `dayNightSwitching` / `fixedDayFormula` | `dayNightSwitching` |
-| `AsteroidType` | `ceres` / `pallas` / `juno` / `vesta` | — |
+> `AsteroidType`（`ceres` / `pallas` / `juno` / `vesta`）は当初この表に入れていたが、
+> 計算方式の選択ではなく感受点の identity なので `domain/model/` へ移した
+> （`AngleKind` や `LunarNodeDirection` と同じ性格）。
 | `ProgressionYearLength` | `siderealYear` / `tropicalYear` / `julianYear` | 要判断（`D-13`） |
 
 `LilithType` は `EphemerisBody` に 3 方式あるが、要件定義の必須は Mean / Osculating の 2 種。
@@ -219,9 +236,10 @@ sealed class で分岐させる。共通で持つもの:
 lib/
   core/                       角度・ユリウス日・タイムゾーン（実装済み）
   domain/
-    model/                    BirthData, HoroscopeChart, ChartPoint 系, ZodiacSign, HouseCusp, Aspect 系
-    settings/                 HouseSystem（実装済み）, LunarNodeType, LilithType, PartOfFortuneFormula,
-                              AsteroidType, ProgressionYearLength, OrbProfile, AspectFilter
+    model/                    BirthData, HoroscopeChart, ChartPoint 系, ZodiacSign, HouseCusp,
+                              AngleKind, LunarNodeDirection, AsteroidType, Aspect 系
+    settings/                 HouseSystem, LunarNodeType, LilithType, PartOfFortuneFormula,
+                              ProgressionYearLength, OrbProfile, AspectFilter
     calculation/              7 つの Calculator
     ephemeris/                EphemerisGateway（実装済み）
   application/                provider と usecase
