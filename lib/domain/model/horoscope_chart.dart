@@ -15,10 +15,12 @@ import '../ephemeris/ephemeris_body.dart';
 import '../ephemeris/ephemeris_gateway.dart';
 import '../settings/house_system.dart';
 import 'angle_kind.dart';
+import 'asteroid_type.dart';
 import 'birth_data.dart';
 import 'chart_point.dart';
 import 'chart_type.dart';
 import 'house_cusp.dart';
+import 'lunar_node_direction.dart';
 
 class HoroscopeChart {
   HoroscopeChart({
@@ -29,6 +31,11 @@ class HoroscopeChart {
     required this.angles,
     required this.cusps,
     required this.houseSystem,
+    this.nodes = const <LunarNodePosition>[],
+    this.lilith,
+    this.partOfFortune,
+    this.chiron,
+    this.asteroids = const <AsteroidPosition>[],
     this.zodiac = Zodiac.tropical,
     this.targetDateTime,
     this.progressedDateTime,
@@ -36,6 +43,8 @@ class HoroscopeChart {
     _requireCusps(cusps);
     _requireNoDuplicateBodies(planets);
     _requireNoDuplicateAngles(angles);
+    _requireNoDuplicateNodes(nodes);
+    _requireNoDuplicateAsteroids(asteroids);
 
     // 対象日時の有無はチャート種別から決まる。ネイタルの日時は birthData 側に
     // あるので targetDateTime は持たない。
@@ -93,6 +102,24 @@ class HoroscopeChart {
   final List<PlanetPosition> planets;
   final List<AnglePosition> angles;
 
+  /// ノースノードとサウスノード。使用した計算方式は各要素が持つ。
+  final List<LunarNodePosition> nodes;
+
+  /// Black Moon Lilith。計算対象外なら null。
+  final LilithPosition? lilith;
+
+  /// Part of Fortune。計算対象外なら null。
+  final PartOfFortunePosition? partOfFortune;
+
+  /// キロン。計算対象外なら null。
+  final ChironPosition? chiron;
+
+  /// 4 大小惑星。
+  ///
+  /// **表示するかどうかとは別。** 計算済みのものを表示フィルタで隠すのであって、
+  /// 「画面に出ていない」という理由でここから落とさない（CLAUDE.md）。
+  final List<AsteroidPosition> asteroids;
+
   /// 第 1〜12 ハウスのカスプ。
   final List<HouseCusp> cusps;
 
@@ -102,10 +129,19 @@ class HoroscopeChart {
   /// 使用した黄道。既定はトロピカル。
   final Zodiac zodiac;
 
-  /// 天体とアングルをまとめて走査する。
+  /// 計算済みの感受点をまとめて走査する。
   ///
-  /// Phase 2 以降で感受点が増えたらここに足す。
-  Iterable<ChartPoint> get points => <ChartPoint>[...planets, ...angles];
+  /// 在室ハウスの集計やアスペクト計算の対象はここから取る。
+  /// 新しい種類が増えたらここに足せば、呼び出し側は変えなくて済む。
+  Iterable<ChartPoint> get points => <ChartPoint>[
+        ...planets,
+        ...angles,
+        ...nodes,
+        ?lilith,
+        ?partOfFortune,
+        ?chiron,
+        ...asteroids,
+      ];
 
   /// 内部 ID で感受点を引く。見つからなければ null。
   ChartPoint? pointById(String id) {
@@ -174,6 +210,32 @@ class HoroscopeChart {
           planet.body,
           'planets',
           '同じ天体が重複しています',
+        );
+      }
+    }
+  }
+
+  static void _requireNoDuplicateNodes(List<LunarNodePosition> nodes) {
+    final seen = <LunarNodeDirection>{};
+    for (final node in nodes) {
+      if (!seen.add(node.direction)) {
+        throw ArgumentError.value(
+          node.direction,
+          'nodes',
+          '同じ向きのノードが重複しています',
+        );
+      }
+    }
+  }
+
+  static void _requireNoDuplicateAsteroids(List<AsteroidPosition> asteroids) {
+    final seen = <AsteroidType>{};
+    for (final asteroid in asteroids) {
+      if (!seen.add(asteroid.asteroidType)) {
+        throw ArgumentError.value(
+          asteroid.asteroidType,
+          'asteroids',
+          '同じ小惑星が重複しています',
         );
       }
     }

@@ -9,60 +9,51 @@
 ///   → EphemerisGateway           … 天体位置とハウス
 /// ```
 ///
-/// 現在の対象は主要 10 天体と ASC / MC / DSC / IC / Vertex / Anti-Vertex。
-/// ノード・Lilith・Part of Fortune・小惑星は Phase 2 の後続タスクで足す。
+/// 感受点の組み立ては [PointCalculator] が受け持つ。ここは「時刻を解決し、
+/// エンジンへ問い合わせ、結果を [HoroscopeChart] に詰める」までを担当する。
+/// トランジットとプログレスでも同じ組み立てを使う（Phase 5・6）。
 library;
 
 import '../../core/julian_day.dart';
 import '../../core/time_zone.dart';
-import '../ephemeris/ephemeris_body.dart';
 import '../ephemeris/ephemeris_gateway.dart';
-import '../model/angle_kind.dart';
 import '../model/birth_data.dart';
-import '../model/chart_point.dart';
 import '../model/chart_type.dart';
 import '../model/horoscope_chart.dart';
-import '../model/house_cusp.dart';
 import '../settings/house_system.dart';
+import '../settings/lilith_type.dart';
+import '../settings/lunar_node_type.dart';
+import '../settings/part_of_fortune_formula.dart';
 import 'house_calculator.dart';
+import 'point_calculator.dart';
 
 class NatalChartCalculator {
   const NatalChartCalculator({
     required EphemerisGateway gateway,
     HouseCalculator houseCalculator = const HouseCalculator(),
+    PointCalculator pointCalculator = const PointCalculator(),
   })  : _gateway = gateway,
-        _houseCalculator = houseCalculator;
+        _houseCalculator = houseCalculator,
+        _pointCalculator = pointCalculator;
 
   final EphemerisGateway _gateway;
   final HouseCalculator _houseCalculator;
-
-  /// 計算対象の天体。[EphemerisBody] の宣言順で並べて出力を安定させる。
-  static final List<EphemerisBody> targetBodies = List<EphemerisBody>.unmodifiable(
-    EphemerisBody.values.where(PlanetPosition.majorPlanets.contains),
-  );
-
-  /// エンジンが直接返すアングル。
-  ///
-  /// 対向（DSC / IC / Anti-Vertex）はここから 180° で導出するので含めない。
-  ///
-  /// Vertex は西の地平線と黄道の交点で、**ASC の反対ではない**独立した点。
-  /// ハウス方式に依存しないため、ASC / MC と同じく外部ソースとの照合に使える。
-  static const List<AngleKind> engineAngles = <AngleKind>[
-    AngleKind.ascendant,
-    AngleKind.midheaven,
-    AngleKind.vertex,
-  ];
+  final PointCalculator _pointCalculator;
 
   Future<HoroscopeChart> calculate({
     required BirthData birthData,
     HouseSystem houseSystem = HouseSystem.defaultSystem,
+    LunarNodeType nodeType = LunarNodeType.defaultType,
+    LilithType lilithType = LilithType.defaultType,
+    PartOfFortuneFormula partOfFortuneFormula =
+        PartOfFortuneFormula.defaultFormula,
     Zodiac zodiac = Zodiac.tropical,
   }) async {
     final julianDay = julianDayOf(birthData);
 
     final positions = await _gateway.positions(
       julianDay,
-      targetBodies,
+      PointCalculator.bodiesFor(nodeType: nodeType, lilithType: lilithType),
       zodiac: zodiac,
     );
     final houses = await _gateway.houses(
@@ -75,12 +66,44 @@ class NatalChartCalculator {
 
     final cusps = _houseCalculator.cuspsFrom(houses);
 
+    // Part of Fortune は ASC・太陽・月から導くので、先に天体とアングルを作る。
+    final planets = _pointCalculator.planets(
+      positions: positions,
+      cusps: cusps,
+    );
+    final angles = _pointCalculator.angles(
+      houses: houses,
+      cusps: cusps,
+      houseSystem: houseSystem,
+    );
+
     return HoroscopeChart(
       chartType: ChartType.natal,
       birthData: birthData,
       julianDay: julianDay,
-      planets: _buildPlanets(positions, cusps),
-      angles: _buildAngles(houses, cusps, houseSystem),
+      planets: planets,
+      angles: angles,
+      nodes: _pointCalculator.nodes(
+        positions: positions,
+        cusps: cusps,
+        nodeType: nodeType,
+      ),
+      lilith: _pointCalculator.lilith(
+        positions: positions,
+        cusps: cusps,
+        lilithType: lilithType,
+      ),
+      partOfFortune: _pointCalculator.partOfFortune(
+        angles: angles,
+        planets: planets,
+        cusps: cusps,
+        formula: partOfFortuneFormula,
+      ),
+      chiron: _pointCalculator.chiron(positions: positions, cusps: cusps),
+      asteroids: _pointCalculator.asteroids(
+        positions: positions,
+        cusps: cusps,
+      ),
       cusps: cusps,
       houseSystem: houseSystem,
       zodiac: zodiac,
@@ -97,69 +120,5 @@ class NatalChartCalculator {
       localWallClock: birthData.localWallClock,
     );
     return JulianDay.fromUtc(resolved.utc);
-  }
-
-  List<PlanetPosition> _buildPlanets(
-    Map<EphemerisBody, EphemerisPosition> positions,
-    List<HouseCusp> cusps,
-  ) {
-    return <PlanetPosition>[
-      for (final body in targetBodies)
-        if (positions[body] case final position?)
-          PlanetPosition(
-            body: body,
-            longitude: position.longitude,
-            latitude: position.latitude,
-            distanceAu: position.distanceAu,
-            longitudeSpeedPerDay: position.longitudeSpeedPerDay,
-            house: _houseCalculator.houseOf(position.longitude, cusps),
-          )
-        else
-          throw StateError('${body.id} の位置が計算結果に含まれていません'),
-    ];
-  }
-
-  List<AnglePosition> _buildAngles(
-    EphemerisHouses houses,
-    List<HouseCusp> cusps,
-    HouseSystem houseSystem,
-  ) {
-    final angles = <AnglePosition>[];
-
-    for (final kind in engineAngles) {
-      final longitude = switch (kind) {
-        AngleKind.ascendant => houses.ascendant,
-        AngleKind.midheaven => houses.midheaven,
-        AngleKind.vertex => houses.vertex,
-        _ => throw StateError('${kind.id} はエンジンから直接取得しません'),
-      };
-
-      final source = AnglePosition(
-        kind: kind,
-        longitude: longitude,
-        house: _houseCalculator.houseOfAngle(
-          kind: kind,
-          longitude: longitude,
-          cusps: cusps,
-          system: houseSystem,
-        ),
-      );
-      angles.add(source);
-
-      // 対向アングル（DSC / IC）はエンジンへ問い合わせず導出する。
-      final oppositeKind = kind.opposite;
-      final opposite = AnglePosition.oppositeOf(
-        source,
-        house: _houseCalculator.houseOfAngle(
-          kind: oppositeKind,
-          longitude: source.longitude + 180.0,
-          cusps: cusps,
-          system: houseSystem,
-        ),
-      );
-      angles.add(opposite);
-    }
-
-    return angles;
   }
 }

@@ -12,6 +12,7 @@ import 'package:horoscope/core/angle.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/calculation/house_calculator.dart';
 import 'package:horoscope/domain/calculation/natal_chart_calculator.dart';
+import 'package:horoscope/domain/calculation/point_calculator.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_gateway.dart';
 import 'package:horoscope/domain/model/angle_kind.dart';
@@ -90,7 +91,7 @@ void main() {
       expect(chart.planets, hasLength(10));
       expect(
         chart.planets.map((planet) => planet.body).toList(),
-        NatalChartCalculator.targetBodies,
+        PointCalculator.majorPlanets,
       );
       expect(chart.planets.first.body, EphemerisBody.sun);
       expect(chart.planets.last.body, EphemerisBody.pluto);
