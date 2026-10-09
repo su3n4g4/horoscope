@@ -150,7 +150,8 @@ Phase 2
       — 定義は `AspectType` の enum 自身が持つ（別クラスを立てなかった）
 - [x] メジャー 5 種・マイナー 4 種・5H 4 種・7H 3 種・9H 4 種の定義
 - [x] `OrbProfile`（Natal / Transit / Progression で別プロファイル）
-- [ ] `Aspect` / `CrossChartAspect`
+- [x] `Aspect` / `CrossChartAspect`
+      — 1 つの `Aspect` に統合し `isCrossChart` で判別（理由は domain-model.md）
 - [ ] `AspectCalculator` / `CrossChartAspectCalculator`
 - [ ] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）
 - [ ] 重複解決ポリシー（Trine と Trinovile が同角度）

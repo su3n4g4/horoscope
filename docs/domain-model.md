@@ -127,11 +127,30 @@ ChartPoint                  longitude / house / sign / degreeInSign / id
 | `AspectCategory` | `major` / `minor` / `harmonic5` / `harmonic7` / `harmonic9` |
 | `AspectDefinition` | 内部 ID・日本語名・英語名・正確な角度・category・harmonic number・既定オーブ |
 | `Aspect` | `from` / `to`（`ChartPointRef`）・`AspectType`・実分離角・オーブ |
-| `CrossChartAspect` | 同上。`from` と `to` が別チャートに属する |
+| ~~`CrossChartAspect`~~ | `Aspect` に統合した。下記を参照 |
 | `AspectFilter` | カテゴリ単位と個別 `AspectType` 単位の有効／無効 |
 | `OrbProfile` | `ChartType` ごとのオーブ値の集合 |
 
-`AspectDefinition` の角度は `astrology-reference` skill の表から取る。
+### `CrossChartAspect` を別の型にしなかった理由
+
+クロスチャートかどうかは `from.chartType != to.chartType` で決まり、
+`ChartPointRef` がチャート種別を運んでいるので**所属がデータから失われることはない**。
+専用の型を足しても検証する不変条件が増えるだけで、持つフィールドは同じになる。
+
+`Aspect` を基底、`CrossChartAspect` を派生にすると、基底側が
+「同一チャート内」を名乗れなくなる（派生がその不変条件を破る）ため、
+型の意味も曖昧になる。
+
+代わりに `Aspect.isCrossChart` で判別し、`HoroscopeChart` 側は
+`aspects` と `crossChartAspects` を別のリストとして持つ。
+どちらのリストにどちらが入るかは、チャート構築時に検証する。
+AI 出力（[ai-export-spec.md](ai-export-spec.md)）も 2 つの配列に分かれる。
+
+`AspectDefinition` も独立した型にはしていない。要件定義が求める項目
+（内部 ID・日本語名・英語名・正確な角度・category・harmonic number・default orb）は
+`AspectType` の enum 自身が持ち、表示名だけが規約どおり presentation 層にある。
+
+`AspectType` の角度は `astrology-reference` skill の表から取る。
 7 ハーモニックは循環小数なので `360.0 / 7.0` のような**除算式で書き**、
 `51.428571` のようなリテラルを書かない。
 
