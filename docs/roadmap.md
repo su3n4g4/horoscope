@@ -25,8 +25,8 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | [0](#phase-0-ハーネス) | ハーネス（構成・エンジン接続・テスト基盤） | **完了** |
 | [1](#phase-1-ネイタルの土台) | ネイタルの土台（ドメインモデル・主要10天体・アングル） | **完了** |
 | [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | **完了** |
-| [3](#phase-3-アスペクト) | アスペクト | **次はここ** |
-| [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | 未着手 |
+| [3](#phase-3-アスペクト) | アスペクト | **完了** |
+| [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | **次はここ** |
 | [5](#phase-5-トランジット) | トランジット | 未着手 |
 | [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | 未着手 |
 | [7](#phase-7-一覧画面) | 一覧画面と詳細 | 未着手 |
@@ -42,6 +42,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 在室ハウスの外部照合 | **未実施（データは入手済み）** | astro.com のデータ書には天体ごとの「室」列があり、18 天体ぶんの在室ハウスを照合できる。`HouseCalculator` の外部検証になる。実施には [external_reference.dart](../test/support/external_reference.dart) の observation に `house` を足す必要がある（ハーネス変更） |
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
 | DST 曖昧時刻の警告表示 | 未配線 | `ResolvedInstant.isAmbiguous` は算出済み。表示は Phase 4 |
+| `HoroscopeChart` にアスペクトを載せる | **未配線** | Phase 3 でアスペクトは計算できるようになったが、チャートはまだ `aspects` / `crossChartAspects` を保持していない。`AspectCalculator` がチャートを受け取る構造なので、チャート構築後に計算して詰め直す形になる。Phase 4（表示）と Phase 8（AI 出力）が必要とする |
 
 ---
 
@@ -153,10 +154,10 @@ Phase 2
 - [x] `Aspect` / `CrossChartAspect`
       — 1 つの `Aspect` に統合し `isCrossChart` で判別（理由は domain-model.md）
 - [x] `AspectCalculator` / `CrossChartAspectCalculator`
-- [ ] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）
-- [ ] 重複解決ポリシー（Trine と Trinovile が同角度）
+- [x] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）
+- [x] 重複解決ポリシー（Trine と Trinovile が同角度）
 - [x] 導出関係ペアの除外（ASC-DSC / MC-IC / NN-SN / Vertex-AntiVertex）
-- [ ] 上記の Unit Test
+- [x] 上記の Unit Test
 
 **角度とオーブ既定値は `astrology-reference` skill から取る。記憶から書かない。**
 7 ハーモニックは `360.0 / 7.0` のように除算式で書き、リテラルにしない。
@@ -167,7 +168,7 @@ Phase 2
 - 0°/360° 跨ぎの分離角が正しい
 - 同一ペアに複数アスペクトが成立したとき、候補を破棄せず保持している
 - 7H の角度がリテラルでなく除算式になっている（`grep` で確認可能）
-- 期待されるテスト: `test/domain/aspect_calculator_test.dart` / `test/domain/orb_profile_test.dart` / `test/domain/aspect_overlap_test.dart`
+- 期待されるテスト: `test/domain/aspect_calculator_test.dart` / `test/domain/orb_profile_test.dart` / `test/domain/aspect_filter_overlap_test.dart`（フィルタと重複解決を 1 ファイルにまとめた） / `test/domain/aspect_definition_test.dart` / `test/domain/aspect_test.dart`
 
 ### 要判断
 
