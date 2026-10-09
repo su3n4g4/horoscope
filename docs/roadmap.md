@@ -152,10 +152,10 @@ Phase 2
 - [x] `OrbProfile`（Natal / Transit / Progression で別プロファイル）
 - [x] `Aspect` / `CrossChartAspect`
       — 1 つの `Aspect` に統合し `isCrossChart` で判別（理由は domain-model.md）
-- [ ] `AspectCalculator` / `CrossChartAspectCalculator`
+- [x] `AspectCalculator` / `CrossChartAspectCalculator`
 - [ ] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）
 - [ ] 重複解決ポリシー（Trine と Trinovile が同角度）
-- [ ] 導出関係ペアの除外（ASC-DSC / MC-IC / NN-SN / Vertex-AntiVertex）
+- [x] 導出関係ペアの除外（ASC-DSC / MC-IC / NN-SN / Vertex-AntiVertex）
 - [ ] 上記の Unit Test
 
 **角度とオーブ既定値は `astrology-reference` skill から取る。記憶から書かない。**
