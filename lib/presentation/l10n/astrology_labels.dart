@@ -6,13 +6,75 @@ library;
 
 import '../../domain/ephemeris/ephemeris_body.dart';
 import '../../domain/model/angle_kind.dart';
+import '../../domain/model/aspect_category.dart';
+import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_type.dart';
-
 import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/house_system.dart';
 import '../../domain/settings/lilith_type.dart';
 import '../../domain/settings/lunar_node_type.dart';
 import '../../domain/settings/part_of_fortune_formula.dart';
+
+/// アスペクト種別の日本語表示名。
+const Map<AspectType, String> aspectTypeLabelsJa = {
+  AspectType.conjunction: 'コンジャンクション',
+  AspectType.sextile: 'セクスタイル',
+  AspectType.square: 'スクエア',
+  AspectType.trine: 'トライン',
+  AspectType.opposition: 'オポジション',
+  AspectType.semiSextile: 'セミセクスタイル',
+  AspectType.semiSquare: 'セミスクエア',
+  AspectType.sesquiquadrate: 'セスキコードレート',
+  AspectType.quincunx: 'クインカンクス',
+  AspectType.decile: 'デシル',
+  AspectType.quintile: 'クインタイル',
+  AspectType.tredecile: 'トレデシル',
+  AspectType.biQuintile: 'バイクインタイル',
+  AspectType.septile: 'セプタイル',
+  AspectType.biseptile: 'バイセプタイル',
+  AspectType.triseptile: 'トリセプタイル',
+  AspectType.novile: 'ノヴァイル',
+  AspectType.binovile: 'バイノヴァイル',
+  AspectType.trinovile: 'トリノヴァイル',
+  AspectType.quadranovile: 'クアドラノヴァイル',
+};
+
+/// アスペクト種別の英語表示名。
+///
+/// 日本語と併記して詳細表示に出す想定。内部 ID とは別物で、
+/// 内部 ID は JSON と保存データ専用。
+const Map<AspectType, String> aspectTypeLabelsEn = {
+  AspectType.conjunction: 'Conjunction',
+  AspectType.sextile: 'Sextile',
+  AspectType.square: 'Square',
+  AspectType.trine: 'Trine',
+  AspectType.opposition: 'Opposition',
+  AspectType.semiSextile: 'Semi-sextile',
+  AspectType.semiSquare: 'Semi-square',
+  AspectType.sesquiquadrate: 'Sesquiquadrate',
+  AspectType.quincunx: 'Quincunx',
+  AspectType.decile: 'Decile',
+  AspectType.quintile: 'Quintile',
+  AspectType.tredecile: 'Tredecile',
+  AspectType.biQuintile: 'Bi-quintile',
+  AspectType.septile: 'Septile',
+  AspectType.biseptile: 'Biseptile',
+  AspectType.triseptile: 'Triseptile',
+  AspectType.novile: 'Novile',
+  AspectType.binovile: 'Binovile',
+  AspectType.trinovile: 'Trinovile',
+  AspectType.quadranovile: 'Quadranovile',
+};
+
+/// アスペクト分類の日本語表示名。
+const Map<AspectCategory, String> aspectCategoryLabelsJa = {
+  AspectCategory.major: 'メジャー',
+  AspectCategory.minor: 'マイナー',
+  AspectCategory.harmonic5: '5ハーモニック',
+  AspectCategory.harmonic7: '7ハーモニック',
+  AspectCategory.harmonic9: '9ハーモニック',
+};
+
 
 /// Part of Fortune の計算方式の日本語表示名。
 const Map<PartOfFortuneFormula, String> partOfFortuneFormulaLabelsJa = {
@@ -112,3 +174,11 @@ String labelOfLilithType(LilithType type) => labelOfBody(type.body);
 
 String labelOfPartOfFortuneFormula(PartOfFortuneFormula formula) =>
     partOfFortuneFormulaLabelsJa[formula] ?? formula.id;
+
+String labelOfAspectType(AspectType type) => aspectTypeLabelsJa[type] ?? type.id;
+
+String labelOfAspectTypeEn(AspectType type) =>
+    aspectTypeLabelsEn[type] ?? type.id;
+
+String labelOfAspectCategory(AspectCategory category) =>
+    aspectCategoryLabelsJa[category] ?? category.id;
