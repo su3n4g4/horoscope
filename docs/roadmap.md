@@ -149,7 +149,7 @@ Phase 2
 - [x] `AspectType` / `AspectCategory` / `AspectDefinition`
       — 定義は `AspectType` の enum 自身が持つ（別クラスを立てなかった）
 - [x] メジャー 5 種・マイナー 4 種・5H 4 種・7H 3 種・9H 4 種の定義
-- [ ] `OrbProfile`（Natal / Transit / Progression で別プロファイル）
+- [x] `OrbProfile`（Natal / Transit / Progression で別プロファイル）
 - [ ] `Aspect` / `CrossChartAspect`
 - [ ] `AspectCalculator` / `CrossChartAspectCalculator`
 - [ ] `AspectFilter`（カテゴリ単位・個別 AspectType 単位）

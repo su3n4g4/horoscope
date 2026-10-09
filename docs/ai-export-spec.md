@@ -87,9 +87,13 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 {
   "natal":       { "<aspectTypeId>": 0.0 },
   "transit":     { "<aspectTypeId>": 0.0 },
-  "progression": { "<aspectTypeId>": 0.0 }
+  "progressed":  { "<aspectTypeId>": 0.0 }
 }
 ```
+
+> キーは `ChartType` の内部 ID に揃える（`progressed`。当初 `progression` と
+> 書いていたが、`chart.chartType` と同じ語にしておくと受け取った側が
+> チャート種別から対応するプロファイルを直接引ける）。
 
 `enabledAspectTypes` / `enabledPoints` / `enabledAsteroids` は
 **AI 出力設定の値を入れる**（チャートの表示フィルタではない）。
