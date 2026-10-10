@@ -191,9 +191,11 @@ Phase 3
 
 - [ ] チャート画面のチャート種別切替（Segmented Control）
 - [ ] ホロスコープ円の描画（`CustomPainter`）— 12 サイン・12 ハウス・アングル・天体・アスペクト線
-- [ ] `selectedChartPoint`（表示状態。計算データを書き換えない）
+- [x] `selectedChartPoint`（表示状態。計算データを書き換えない）
+      — provider と関連アスペクトの絞り込みまで。タップ操作は下の項目
 - [ ] 天体・感受点のタップと関連アスペクト強調、空白タップで選択解除
 - [ ] 表示フィルタ（Bottom Sheet。即時反映、保存ボタン不要）
+      — 状態層（`PointDisplayFilter` と provider）は実装済み。残りは Bottom Sheet の UI
 - [ ] アスペクト Bottom Sheet（カテゴリフィルタ付き）
 - [ ] アスペクト詳細表示
 - [ ] 表示設定のローカル保存
