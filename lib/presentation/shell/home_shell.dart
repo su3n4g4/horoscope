@@ -6,17 +6,20 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/storage_providers.dart';
+import '../chart/chart_page.dart';
 import 'placeholder_pages.dart';
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _selectedIndex = 0;
 
   static const List<Widget> _pages = <Widget>[
@@ -27,6 +30,9 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    // 起動時に保存済みの出生情報と表示設定を読み戻す。
+    ref.watch(restoreSavedStateProvider);
+
     return Scaffold(
       // IndexedStack はタブを切り替えても各ページの状態を保持する。
       // 「表示していないから計算結果を捨てる」ことを避けるための選択。

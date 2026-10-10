@@ -1,0 +1,281 @@
+/// 出生情報の入力・編集。
+///
+/// **素案。** 緯度経度とタイムゾーンは直接入力（docs/decisions.md の D-11）。
+/// バックエンドを使わない方針なので地名検索は行わない。
+///
+/// 出生時刻は壁時計時刻として扱う。端末のタイムゾーンは一切使わない。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/chart_providers.dart';
+import '../../application/storage_providers.dart';
+import '../../core/time_zone.dart';
+import '../../domain/model/birth_data.dart';
+
+class BirthDataForm extends ConsumerStatefulWidget {
+  const BirthDataForm({super.key});
+
+  @override
+  ConsumerState<BirthDataForm> createState() => _BirthDataFormState();
+}
+
+class _BirthDataFormState extends ConsumerState<BirthDataForm> {
+  final _formKey = GlobalKey<FormState>();
+
+  late TextEditingController _name;
+  late TextEditingController _placeName;
+  late TextEditingController _latitude;
+  late TextEditingController _longitude;
+  late TextEditingController _timeZone;
+
+  DateTime _date = DateTime(1994, 2, 4);
+  TimeOfDay _time = const TimeOfDay(hour: 20, minute: 1);
+
+  /// DST 切替で時刻が一意に定まらない可能性。
+  bool _ambiguous = false;
+  String? _zoneError;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = ref.read(birthDataProvider);
+
+    _name = TextEditingController(text: existing?.name ?? '');
+    _placeName = TextEditingController(text: existing?.placeName ?? '');
+    _latitude = TextEditingController(
+      text: existing?.latitude.toString() ?? '',
+    );
+    _longitude = TextEditingController(
+      text: existing?.longitude.toString() ?? '',
+    );
+    _timeZone = TextEditingController(
+      text: existing?.timeZoneId ?? 'Asia/Tokyo',
+    );
+
+    if (existing != null) {
+      _date = DateTime(
+        existing.localWallClock.year,
+        existing.localWallClock.month,
+        existing.localWallClock.day,
+      );
+      _time = TimeOfDay(
+        hour: existing.localWallClock.hour,
+        minute: existing.localWallClock.minute,
+      );
+    }
+    _checkTimeZone();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _placeName.dispose();
+    _latitude.dispose();
+    _longitude.dispose();
+    _timeZone.dispose();
+    super.dispose();
+  }
+
+  DateTime get _wallClock => DateTime(
+        _date.year,
+        _date.month,
+        _date.day,
+        _time.hour,
+        _time.minute,
+      );
+
+  /// タイムゾーンの実在と、DST による曖昧さを調べる。
+  void _checkTimeZone() {
+    final zoneId = _timeZone.text.trim();
+    if (zoneId.isEmpty) {
+      setState(() {
+        _zoneError = null;
+        _ambiguous = false;
+      });
+      return;
+    }
+
+    try {
+      final resolved = TimeZoneService.resolve(
+        zoneId: zoneId,
+        localWallClock: _wallClock,
+      );
+      setState(() {
+        _zoneError = null;
+        _ambiguous = resolved.isAmbiguous;
+      });
+    } on Object {
+      setState(() {
+        _zoneError = 'タイムゾーンが見つかりません';
+        _ambiguous = false;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_zoneError != null) return;
+
+    final birthData = BirthData(
+      id: ref.read(birthDataProvider)?.id ?? 'self',
+      name: _name.text.trim(),
+      localWallClock: _wallClock,
+      timeZoneId: _timeZone.text.trim(),
+      placeName: _placeName.text.trim(),
+      latitude: double.parse(_latitude.text.trim()),
+      longitude: double.parse(_longitude.text.trim()),
+    );
+
+    ref.read(birthDataProvider.notifier).state = birthData;
+
+    final repository = await ref.read(birthDataRepositoryProvider.future);
+    await repository.save(birthData);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('出生情報を保存しました')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TextFormField(
+            controller: _name,
+            decoration: const InputDecoration(labelText: '名前'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _date,
+                      firstDate: DateTime(1800),
+                      lastDate: DateTime(2400),
+                    );
+                    if (picked != null) {
+                      setState(() => _date = picked);
+                      _checkTimeZone();
+                    }
+                  },
+                  child: Text(
+                    '${_date.year}年${_date.month}月${_date.day}日',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: _time,
+                    );
+                    if (picked != null) {
+                      setState(() => _time = picked);
+                      _checkTimeZone();
+                    }
+                  },
+                  child: Text(
+                    '${_time.hour.toString().padLeft(2, '0')}:'
+                    '${_time.minute.toString().padLeft(2, '0')}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _timeZone,
+            decoration: InputDecoration(
+              labelText: 'タイムゾーン（IANA ID）',
+              helperText: '例: Asia/Tokyo',
+              errorText: _zoneError,
+            ),
+            onChanged: (_) => _checkTimeZone(),
+            validator: (value) =>
+                (value == null || value.trim().isEmpty) ? '必須です' : null,
+          ),
+          if (_ambiguous)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.warning_amber_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'この時刻はサマータイムの切替にかかっており、'
+                      '一意に定まらない可能性があります。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _placeName,
+            decoration: const InputDecoration(labelText: '出生地'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextFormField(
+                  controller: _latitude,
+                  decoration: const InputDecoration(
+                    labelText: '緯度',
+                    helperText: '北が正（-90〜90）',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  validator: (value) => _validateDegrees(value, 90.0),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFormField(
+                  controller: _longitude,
+                  decoration: const InputDecoration(
+                    labelText: '経度',
+                    helperText: '東が正（-180〜180）',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  validator: (value) => _validateDegrees(value, 180.0),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _save,
+            child: const Text('保存してチャートを計算'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _validateDegrees(String? value, double limit) {
+    if (value == null || value.trim().isEmpty) return '必須です';
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null) return '数値を入力してください';
+    if (parsed < -limit || parsed > limit) return '-$limit〜$limit の範囲です';
+    return null;
+  }
+}

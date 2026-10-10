@@ -9,6 +9,7 @@ import '../../domain/model/angle_kind.dart';
 import '../../domain/model/aspect_category.dart';
 import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_type.dart';
+import '../../domain/model/lunar_node_direction.dart';
 import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/house_system.dart';
 import '../../domain/settings/lilith_type.dart';
@@ -182,3 +183,12 @@ String labelOfAspectTypeEn(AspectType type) =>
 
 String labelOfAspectCategory(AspectCategory category) =>
     aspectCategoryLabelsJa[category] ?? category.id;
+
+/// ノードの向きの日本語表示名。
+const Map<LunarNodeDirection, String> lunarNodeDirectionLabelsJa = {
+  LunarNodeDirection.north: 'ノースノード',
+  LunarNodeDirection.south: 'サウスノード',
+};
+
+String labelOfLunarNodeDirection(LunarNodeDirection direction) =>
+    lunarNodeDirectionLabelsJa[direction] ?? direction.id;

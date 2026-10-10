@@ -8,18 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/ephemeris_providers.dart';
-
-class ChartPage extends StatelessWidget {
-  const ChartPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const _PlaceholderScaffold(
-      title: 'チャート',
-      message: 'ネイタル／トランジット／プログレスの切替とホロスコープ円は Phase 4 以降で実装します。',
-    );
-  }
-}
+import '../settings/birth_data_form.dart';
 
 class ListPage extends StatelessWidget {
   const ListPage({super.key});
@@ -91,17 +80,26 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Card(
-            child: ListTile(
-              title: Text('出生情報'),
-              subtitle: Text('Phase 1 で実装します'),
-              enabled: false,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    '出生情報',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  const BirthDataForm(),
+                ],
+              ),
             ),
           ),
           const Card(
             child: ListTile(
               title: Text('占星術設定'),
-              subtitle: Text('Phase 2〜3 で実装します'),
+              subtitle: Text('ハウス方式・Node・Lilith などの切替は後続で実装します'),
               enabled: false,
             ),
           ),

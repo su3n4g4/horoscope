@@ -59,6 +59,11 @@ final natalChartProvider = FutureProvider<HoroscopeChart?>((ref) async {
   final birthData = ref.watch(birthDataProvider);
   if (birthData == null) return null;
 
+  // **エンジンの初期化を待つ。** 起動直後は保存済みの出生情報が復元された
+  // 直後にここへ来るため、待たずに問い合わせると初期化と競合して
+  // 「未初期化」で失敗する。
+  await ref.watch(ephemerisInitializationProvider.future);
+
   final settings = ref.watch(calculationSettingsProvider);
   final gateway = ref.watch(ephemerisGatewayProvider);
 

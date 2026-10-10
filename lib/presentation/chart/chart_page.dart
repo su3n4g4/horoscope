@@ -1,0 +1,232 @@
+/// チャート画面。
+///
+/// **素案。** 情報密度と配色は実機で見てから調整する。
+///
+/// 選択状態は provider が持ち、計算データは書き換えない
+/// （CLAUDE.md「表示状態と計算状態を分離する」）。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/chart_providers.dart';
+import '../../domain/model/chart_point.dart';
+import '../../domain/model/chart_type.dart';
+import '../../domain/model/horoscope_chart.dart';
+import '../l10n/astrology_labels.dart';
+import 'horoscope_wheel_painter.dart';
+import 'point_summary_sheet.dart';
+
+class ChartPage extends ConsumerWidget {
+  const ChartPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chartAsync = ref.watch(natalChartProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('チャート'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(48),
+          child: _ChartTypeSelector(),
+        ),
+      ),
+      body: chartAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => _ErrorBody(error: error),
+        data: (chart) =>
+            chart == null ? const _NoBirthDataBody() : _ChartBody(chart: chart),
+      ),
+    );
+  }
+}
+
+/// ネイタル／トランジット／プログレスの切替。
+///
+/// 別機能ではなく同じ閲覧機能の表示切替なので、Bottom Navigation ではなく
+/// 画面内に置く。
+class _ChartTypeSelector extends ConsumerWidget {
+  const _ChartTypeSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(selectedChartTypeProvider);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: SegmentedButton<ChartType>(
+        segments: <ButtonSegment<ChartType>>[
+          for (final type in ChartType.values)
+            ButtonSegment<ChartType>(
+              value: type,
+              label: Text(labelOfChartType(type)),
+            ),
+        ],
+        selected: <ChartType>{selected},
+        showSelectedIcon: false,
+        onSelectionChanged: (next) {
+          ref.read(selectedChartTypeProvider.notifier).state = next.first;
+        },
+      ),
+    );
+  }
+}
+
+class _ChartBody extends ConsumerWidget {
+  const _ChartBody({required this.chart});
+
+  final HoroscopeChart chart;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chartType = ref.watch(selectedChartTypeProvider);
+    if (chartType != ChartType.natal) {
+      return _NotYetBody(chartType: chartType);
+    }
+
+    final points = ref.watch(visiblePointsProvider);
+    final aspects = ref.watch(visibleAspectsProvider);
+    final selected = ref.watch(selectedChartPointProvider);
+    final palette = WheelPalette.of(Theme.of(context));
+
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final placements = <PlacedPoint>[];
+              final painter = HoroscopeWheelPainter(
+                chart: chart,
+                visiblePoints: points,
+                visibleAspects: aspects,
+                palette: palette,
+                textDirection: Directionality.of(context),
+                selected: selected,
+                placements: placements,
+              );
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  final hit = _hitTest(placements, details.localPosition);
+                  ref.read(selectedChartPointProvider.notifier).state =
+                      hit?.refIn(ChartType.natal);
+                },
+                child: CustomPaint(
+                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                  painter: painter,
+                ),
+              );
+            },
+          ),
+        ),
+        if (selected != null) PointSummarySheet(chart: chart, selected: selected),
+        const _ChartActions(),
+      ],
+    );
+  }
+
+  /// タップ位置に最も近い感受点。どれにも当たらなければ null（= 選択解除）。
+  ChartPoint? _hitTest(List<PlacedPoint> placements, Offset position) {
+    PlacedPoint? best;
+    var bestDistance = double.infinity;
+
+    for (final placed in placements) {
+      if (!placed.contains(position)) continue;
+      final distance = (placed.center - position).distance;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = placed;
+      }
+    }
+
+    return best?.point;
+  }
+}
+
+class _ChartActions extends StatelessWidget {
+  const _ChartActions();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: <Widget>[
+            TextButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('表示'),
+            ),
+            TextButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.show_chart),
+              label: const Text('アスペクト'),
+            ),
+            TextButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.copy_outlined),
+              label: const Text('AIへコピー'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoBirthDataBody extends StatelessWidget {
+  const _NoBirthDataBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text(
+          '出生情報が未設定です。\n設定タブから入力してください。',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _NotYetBody extends StatelessWidget {
+  const _NotYetBody({required this.chartType});
+
+  final ChartType chartType;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          '${labelOfChartType(chartType)}は Phase 5・6 で実装します。',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorBody extends StatelessWidget {
+  const _ErrorBody({required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('計算に失敗しました。\n$error', textAlign: TextAlign.center),
+      ),
+    );
+  }
+}

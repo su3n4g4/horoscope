@@ -91,6 +91,72 @@ class CountingEphemerisGateway implements EphemerisGateway {
   }
 }
 
+/// 初期化前の問い合わせを拒否するゲートウェイ。
+///
+/// 実機の `SwephEphemerisGateway` は初期化前に呼ぶと
+/// 「エンジンが未初期化」で失敗する。[RecordedEphemerisGateway] は
+/// 初期化を要求しないため、その順序の誤りをテストで捕まえられない。
+class StrictEphemerisGateway implements EphemerisGateway {
+  StrictEphemerisGateway(this._inner);
+
+  final RecordedEphemerisGateway _inner;
+  bool _initialized = false;
+
+  @override
+  Future<void> initialize() async {
+    // 実機の初期化は即座には終わらない。順序の誤りを出しやすくする。
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    _initialized = true;
+  }
+
+  @override
+  EphemerisEngineInfo get engineInfo => _inner.engineInfo;
+
+  void _requireInitialized() {
+    if (!_initialized) {
+      throw StateError('天文計算エンジンが未初期化です');
+    }
+  }
+
+  @override
+  Future<EphemerisPosition> position(
+    JulianDay julianDay,
+    EphemerisBody body, {
+    Zodiac zodiac = Zodiac.tropical,
+  }) {
+    _requireInitialized();
+    return _inner.position(julianDay, body, zodiac: zodiac);
+  }
+
+  @override
+  Future<Map<EphemerisBody, EphemerisPosition>> positions(
+    JulianDay julianDay,
+    List<EphemerisBody> bodies, {
+    Zodiac zodiac = Zodiac.tropical,
+  }) {
+    _requireInitialized();
+    return _inner.positions(julianDay, bodies, zodiac: zodiac);
+  }
+
+  @override
+  Future<EphemerisHouses> houses(
+    JulianDay julianDay, {
+    required double latitude,
+    required double longitude,
+    required HouseSystem system,
+    Zodiac zodiac = Zodiac.tropical,
+  }) {
+    _requireInitialized();
+    return _inner.houses(
+      julianDay,
+      latitude: latitude,
+      longitude: longitude,
+      system: system,
+      zodiac: zodiac,
+    );
+  }
+}
+
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
 
@@ -129,6 +195,27 @@ void main() {
       expect(chart!.planets, hasLength(10));
       expect(chart.aspects, isNotEmpty);
       expect(gateway.positionsCallCount, 1);
+    });
+
+    test('エンジンの初期化を待ってから問い合わせる', () async {
+      // 起動直後は保存済みの出生情報が復元された直後にチャート計算へ入る。
+      // 初期化を待たずに問い合わせると実機で「未初期化」で失敗する。
+      final strict = StrictEphemerisGateway(
+        RecordedEphemerisGateway.fromFile(_fixturePath),
+      );
+      final strictContainer = ProviderContainer(
+        overrides: <Override>[
+          ephemerisGatewayProvider.overrideWithValue(strict),
+        ],
+      );
+      addTearDown(strictContainer.dispose);
+
+      strictContainer.read(birthDataProvider.notifier).state =
+          buildReferenceBirthData();
+
+      final chart = await strictContainer.read(natalChartProvider.future);
+      expect(chart, isNotNull);
+      expect(chart!.planets, hasLength(10));
     });
 
     test('計算設定を変えると計算し直す', () async {
