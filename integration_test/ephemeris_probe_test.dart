@@ -102,10 +102,10 @@ void main() {
     }
   });
 
-  test('太陽は 11 月中旬に蠍座にある（天文学的事実による検証）', () async {
+  test('太陽は 2 月上旬に水瓶座にある（天文学的事実による検証）', () async {
     final sun = await gateway.position(natalJd, EphemerisBody.sun);
-    // 蠍座は黄経 210°〜240°。
-    expect(sun.longitude, inInclusiveRange(210.0, 240.0));
+    // 水瓶座は黄経 300°〜330°。
+    expect(sun.longitude, inInclusiveRange(300.0, 330.0));
     // 太陽の見かけの黄経速度はおよそ 1°/日。
     expect(sun.longitudeSpeedPerDay, inInclusiveRange(0.95, 1.02));
     expect(sun.isRetrograde, isFalse);
