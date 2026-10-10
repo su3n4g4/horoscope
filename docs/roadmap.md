@@ -198,7 +198,8 @@ Phase 3
       — 状態層（`PointDisplayFilter` と provider）は実装済み。残りは Bottom Sheet の UI
 - [ ] アスペクト Bottom Sheet（カテゴリフィルタ付き）
 - [ ] アスペクト詳細表示
-- [ ] 表示設定のローカル保存
+- [x] 表示設定のローカル保存
+      — `DisplaySettings` とファイル実装。起動時の読み込みと変更時の保存の配線は UI と一緒に
 - [ ] 出生情報の入力・編集画面と永続化
       — 永続化（`BirthDataRepository` とファイル実装）は完了。残りは入力・編集画面
 - [ ] DST 曖昧時刻の警告表示

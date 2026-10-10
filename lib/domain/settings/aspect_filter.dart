@@ -106,4 +106,26 @@ class AspectFilter {
         disabledTypes: disabledTypes,
         includeSensitivePointPairs: include,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AspectFilter &&
+          other.includeSensitivePointPairs == includeSensitivePointPairs &&
+          _sameItems(other.enabledCategories, enabledCategories) &&
+          _sameItems(other.disabledTypes, disabledTypes);
+
+  @override
+  int get hashCode => Object.hash(
+        includeSensitivePointPairs,
+        Object.hashAllUnordered(enabledCategories),
+        Object.hashAllUnordered(disabledTypes),
+      );
+
+  /// 順序を問わず同じ要素か。カテゴリの並びは表示順でしかない。
+  static bool _sameItems<T>(Iterable<T> a, Iterable<T> b) {
+    final left = a.toSet();
+    final right = b.toSet();
+    return left.length == right.length && left.containsAll(right);
+  }
 }
