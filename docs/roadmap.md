@@ -42,7 +42,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 在室ハウスの外部照合 | **未実施（データは入手済み）** | astro.com のデータ書には天体ごとの「室」列があり、18 天体ぶんの在室ハウスを照合できる。`HouseCalculator` の外部検証になる。実施には [external_reference.dart](../test/support/external_reference.dart) の observation に `house` を足す必要がある（ハーネス変更） |
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
 | DST 曖昧時刻の警告表示 | 未配線 | `ResolvedInstant.isAmbiguous` は算出済み。表示は Phase 4 |
-| `HoroscopeChart` にアスペクトを載せる | **未配線** | Phase 3 でアスペクトは計算できるようになったが、チャートはまだ `aspects` / `crossChartAspects` を保持していない。`AspectCalculator` がチャートを受け取る構造なので、チャート構築後に計算して詰め直す形になる。Phase 4（表示）と Phase 8（AI 出力）が必要とする |
+| `HoroscopeChart` にアスペクトを載せる | **完了**（2026-10-10） | `aspects` / `crossChartAspects` を保持し、`NatalChartCalculator` が組み立て後に計算して詰め直す。振り分け（同一チャート内とクロスチャート）は構築時に検証する |
 
 ---
 

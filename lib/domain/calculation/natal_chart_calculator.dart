@@ -17,13 +17,16 @@ library;
 import '../../core/julian_day.dart';
 import '../../core/time_zone.dart';
 import '../ephemeris/ephemeris_gateway.dart';
+import '../model/aspect_type.dart';
 import '../model/birth_data.dart';
 import '../model/chart_type.dart';
 import '../model/horoscope_chart.dart';
 import '../settings/house_system.dart';
 import '../settings/lilith_type.dart';
 import '../settings/lunar_node_type.dart';
+import '../settings/orb_profile.dart';
 import '../settings/part_of_fortune_formula.dart';
+import 'aspect_calculator.dart';
 import 'house_calculator.dart';
 import 'point_calculator.dart';
 
@@ -48,6 +51,8 @@ class NatalChartCalculator {
     PartOfFortuneFormula partOfFortuneFormula =
         PartOfFortuneFormula.defaultFormula,
     Zodiac zodiac = Zodiac.tropical,
+    OrbProfile? orbProfile,
+    Iterable<AspectType> aspectTypes = AspectType.values,
   }) async {
     final julianDay = julianDayOf(birthData);
 
@@ -77,7 +82,7 @@ class NatalChartCalculator {
       houseSystem: houseSystem,
     );
 
-    return HoroscopeChart(
+    final chart = HoroscopeChart(
       chartType: ChartType.natal,
       birthData: birthData,
       julianDay: julianDay,
@@ -107,6 +112,16 @@ class NatalChartCalculator {
       cusps: cusps,
       houseSystem: houseSystem,
       zodiac: zodiac,
+    );
+
+    // アスペクトの計算にはチャート自身が要るので、点を組み立ててから計算して
+    // 詰め直す。表示フィルタを通す前の全件を載せる。
+    return chart.withAspects(
+      aspects: const AspectCalculator().calculate(
+        chart: chart,
+        orbs: (orbProfile ?? OrbProfile.natalDefaults()).orbFor,
+        types: aspectTypes,
+      ),
     );
   }
 

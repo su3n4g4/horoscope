@@ -15,9 +15,11 @@ import '../ephemeris/ephemeris_body.dart';
 import '../ephemeris/ephemeris_gateway.dart';
 import '../settings/house_system.dart';
 import 'angle_kind.dart';
+import 'aspect.dart';
 import 'asteroid_type.dart';
 import 'birth_data.dart';
 import 'chart_point.dart';
+import 'chart_point_ref.dart';
 import 'chart_type.dart';
 import 'house_cusp.dart';
 import 'lunar_node_direction.dart';
@@ -36,6 +38,8 @@ class HoroscopeChart {
     this.partOfFortune,
     this.chiron,
     this.asteroids = const <AsteroidPosition>[],
+    this.aspects = const <Aspect>[],
+    this.crossChartAspects = const <Aspect>[],
     this.zodiac = Zodiac.tropical,
     this.targetDateTime,
     this.progressedDateTime,
@@ -45,6 +49,8 @@ class HoroscopeChart {
     _requireNoDuplicateAngles(angles);
     _requireNoDuplicateNodes(nodes);
     _requireNoDuplicateAsteroids(asteroids);
+    _requireSameChartAspects(aspects, chartType);
+    _requireCrossChartAspects(crossChartAspects, chartType);
 
     // 対象日時の有無はチャート種別から決まる。ネイタルの日時は birthData 側に
     // あるので targetDateTime は持たない。
@@ -120,6 +126,19 @@ class HoroscopeChart {
   /// 「画面に出ていない」という理由でここから落とさない（CLAUDE.md）。
   final List<AsteroidPosition> asteroids;
 
+  /// このチャート内で成立したアスペクト。
+  ///
+  /// **表示フィルタを通す前の全件。** 「画面に出ていない」という理由で
+  /// ここから落とさない（CLAUDE.md）。絞り込みは `AspectFilter` の仕事。
+  ///
+  /// 同一ペアに複数の種別が成立していれば、そのすべてが入る。
+  final List<Aspect> aspects;
+
+  /// 他のチャートとの間で成立したアスペクト。
+  ///
+  /// ネイタル単独では空。トランジットやプログレスと重ねたときに入る。
+  final List<Aspect> crossChartAspects;
+
   /// 第 1〜12 ハウスのカスプ。
   final List<HouseCusp> cusps;
 
@@ -183,6 +202,45 @@ class HoroscopeChart {
     return points.where((point) => point.house == house).toList();
   }
 
+  /// アスペクトを差し替えた複製を返す。
+  ///
+  /// アスペクトの計算にはチャート自身が要るので、点を組み立ててから
+  /// 計算し、ここで詰め直す。
+  HoroscopeChart withAspects({
+    List<Aspect>? aspects,
+    List<Aspect>? crossChartAspects,
+  }) {
+    return HoroscopeChart(
+      chartType: chartType,
+      birthData: birthData,
+      julianDay: julianDay,
+      planets: planets,
+      angles: angles,
+      cusps: cusps,
+      houseSystem: houseSystem,
+      nodes: nodes,
+      lilith: lilith,
+      partOfFortune: partOfFortune,
+      chiron: chiron,
+      asteroids: asteroids,
+      aspects: aspects ?? this.aspects,
+      crossChartAspects: crossChartAspects ?? this.crossChartAspects,
+      zodiac: zodiac,
+      targetDateTime: targetDateTime,
+      progressedDateTime: progressedDateTime,
+    );
+  }
+
+  /// 同一チャート内とクロスチャートをまとめたもの。
+  List<Aspect> get allAspects => <Aspect>[...aspects, ...crossChartAspects];
+
+  /// 指定の点が関わるアスペクト。
+  ///
+  /// チャート上で天体をタップしたときの絞り込みに使う。
+  /// **計算結果を絞り込むだけで、破棄はしない。**
+  List<Aspect> aspectsInvolving(ChartPointRef ref) =>
+      allAspects.where((aspect) => aspect.involves(ref)).toList(growable: false);
+
   static void _requireCusps(List<HouseCusp> cusps) {
     if (cusps.length != houseCount) {
       throw ArgumentError.value(
@@ -210,6 +268,53 @@ class HoroscopeChart {
           planet.body,
           'planets',
           '同じ天体が重複しています',
+        );
+      }
+    }
+  }
+
+  /// 同一チャート内のアスペクトが、本当にこのチャートの点どうしか。
+  static void _requireSameChartAspects(
+    List<Aspect> aspects,
+    ChartType chartType,
+  ) {
+    for (final aspect in aspects) {
+      if (aspect.isCrossChart) {
+        throw ArgumentError.value(
+          aspect,
+          'aspects',
+          'クロスチャートアスペクトは crossChartAspects に入れてください',
+        );
+      }
+      if (aspect.from.chartType != chartType) {
+        throw ArgumentError.value(
+          aspect.from.chartType,
+          'aspects',
+          '別のチャート種別のアスペクトが混ざっています',
+        );
+      }
+    }
+  }
+
+  /// クロスチャートアスペクトが、片側をこのチャートに持つか。
+  static void _requireCrossChartAspects(
+    List<Aspect> aspects,
+    ChartType chartType,
+  ) {
+    for (final aspect in aspects) {
+      if (!aspect.isCrossChart) {
+        throw ArgumentError.value(
+          aspect,
+          'crossChartAspects',
+          '同一チャート内のアスペクトは aspects に入れてください',
+        );
+      }
+      if (aspect.from.chartType != chartType &&
+          aspect.to.chartType != chartType) {
+        throw ArgumentError.value(
+          aspect,
+          'crossChartAspects',
+          'このチャートが関わらないアスペクトです',
         );
       }
     }
