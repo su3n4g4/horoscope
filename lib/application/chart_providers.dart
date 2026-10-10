@@ -1,0 +1,151 @@
+/// チャートの計算状態と表示状態を分離する provider 群。
+///
+/// **この分離が Phase 4 の完了条件そのもの。**
+/// 表示フィルタや選択状態を変えても、計算済みのチャートを作り直さない。
+///
+/// ```
+/// 入力（出生情報・計算設定）
+///   └─ natalChartProvider          … 計算結果。ここだけがエンジンを呼ぶ
+///        ├─ visiblePointsProvider  … 表示フィルタを掛けたビュー
+///        └─ visibleAspectsProvider … アスペクトフィルタを掛けたビュー
+///
+/// 表示状態（フィルタ・選択・チャート種別）
+///   └─ 上のビューだけが依存する。natalChartProvider には依存されない
+/// ```
+///
+/// `ref.watch` の向きがそのまま「何を変えたら何が再計算されるか」になる。
+/// 表示 provider を計算 provider が参照しない限り、この性質は壊れない。
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/calculation/natal_chart_calculator.dart';
+import '../domain/model/aspect.dart';
+import '../domain/model/birth_data.dart';
+import '../domain/model/chart_point.dart';
+import '../domain/model/chart_point_ref.dart';
+import '../domain/model/chart_type.dart';
+import '../domain/model/horoscope_chart.dart';
+import '../domain/settings/aspect_filter.dart';
+import '../domain/settings/calculation_settings.dart';
+import '../domain/settings/point_display_filter.dart';
+import 'ephemeris_providers.dart';
+
+// --------------------------------------------------------------------------
+// 入力。変えるとチャートが作り直される。
+// --------------------------------------------------------------------------
+
+/// 現在のチャートのもとになる出生情報。
+///
+/// 未設定のうちは null。Phase 4 の入力画面で設定し、永続化する。
+final birthDataProvider = StateProvider<BirthData?>((ref) => null);
+
+/// 計算方式の設定。変えると結果の数値が変わる。
+final calculationSettingsProvider = StateProvider<CalculationSettings>(
+  (ref) => CalculationSettings.defaults(),
+);
+
+// --------------------------------------------------------------------------
+// 計算結果。表示状態には依存しない。
+// --------------------------------------------------------------------------
+
+/// ネイタルチャート。
+///
+/// **表示に関する provider を一切 watch しない。** だから表示フィルタを
+/// 変えても再計算されないし、計算結果が破棄されることもない。
+///
+/// 出生情報が未設定なら null を返す（エラーにはしない）。
+final natalChartProvider = FutureProvider<HoroscopeChart?>((ref) async {
+  final birthData = ref.watch(birthDataProvider);
+  if (birthData == null) return null;
+
+  final settings = ref.watch(calculationSettingsProvider);
+  final gateway = ref.watch(ephemerisGatewayProvider);
+
+  return NatalChartCalculator(gateway: gateway).calculate(
+    birthData: birthData,
+    houseSystem: settings.houseSystem,
+    nodeType: settings.lunarNodeType,
+    lilithType: settings.lilithType,
+    partOfFortuneFormula: settings.partOfFortuneFormula,
+    zodiac: settings.zodiac,
+    orbProfile: settings.orbProfiles.forChart(ChartType.natal),
+  );
+});
+
+// --------------------------------------------------------------------------
+// 表示状態。変えても計算は走らない。
+// --------------------------------------------------------------------------
+
+/// チャート画面で選んでいる種別。
+///
+/// ネイタル／トランジット／プログレスは別機能ではなく表示の切替。
+final selectedChartTypeProvider = StateProvider<ChartType>(
+  (ref) => ChartType.natal,
+);
+
+/// 円に表示する感受点の絞り込み。
+final pointDisplayFilterProvider = StateProvider<PointDisplayFilter>(
+  (ref) => PointDisplayFilter.defaults(),
+);
+
+/// 表示するアスペクトの絞り込み。
+final aspectFilterProvider = StateProvider<AspectFilter>(
+  (ref) => AspectFilter.defaults(),
+);
+
+/// チャート上で選択中の感受点。null なら未選択。
+///
+/// **表示制御にのみ使う。** 選択を変えても計算データは書き換わらない。
+final selectedChartPointProvider = StateProvider<ChartPointRef?>((ref) => null);
+
+// --------------------------------------------------------------------------
+// 導出ビュー。計算結果と表示状態の両方に依存する。
+// --------------------------------------------------------------------------
+
+/// 表示フィルタを掛けた感受点。
+///
+/// 絞り込んだ結果であって、計算結果そのものではない。
+/// もとの全件は `natalChartProvider` 側に残り続ける。
+final visiblePointsProvider = Provider<List<ChartPoint>>((ref) {
+  final chart = ref.watch(natalChartProvider).valueOrNull;
+  if (chart == null) return const <ChartPoint>[];
+  return ref.watch(pointDisplayFilterProvider).apply(chart.points);
+});
+
+/// アスペクトフィルタを掛けたアスペクト。
+///
+/// さらに、表示されていない感受点が絡むものも落とす。円に描かれていない点へ
+/// 線が伸びるのを避けるため。計算結果は減らない。
+final visibleAspectsProvider = Provider<List<Aspect>>((ref) {
+  final chart = ref.watch(natalChartProvider).valueOrNull;
+  if (chart == null) return const <Aspect>[];
+
+  final visibleIds = ref
+      .watch(visiblePointsProvider)
+      .map((point) => point.id)
+      .toSet();
+
+  return ref
+      .watch(aspectFilterProvider)
+      .apply(chart.aspects)
+      .where(
+        (aspect) =>
+            visibleIds.contains(aspect.from.pointId) &&
+            visibleIds.contains(aspect.to.pointId),
+      )
+      .toList(growable: false);
+});
+
+/// 選択中の感受点に関係するアスペクト。未選択なら空。
+///
+/// タップで「関連アスペクトだけを見る」導線に使う。
+final selectedPointAspectsProvider = Provider<List<Aspect>>((ref) {
+  final selected = ref.watch(selectedChartPointProvider);
+  if (selected == null) return const <Aspect>[];
+
+  return ref
+      .watch(visibleAspectsProvider)
+      .where((aspect) => aspect.involves(selected))
+      .toList(growable: false);
+});
