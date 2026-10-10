@@ -435,6 +435,7 @@ flutter test       # ホスト側テスト（数秒）
 | `chart_geometry.dart` | 黄経 → 画面角度の写像、円の各層の半径 |
 | `horoscope_wheel_painter.dart` | 円・サイン・ハウス・感受点・アスペクト線の描画と配色 |
 | `chart_symbols.dart` | Unicode の占星術記号と、記号が出ない端末向けの短い日本語表記 |
+| `assets/fonts/` | 記号を単色で描くための同梱フォント（下記） |
 | `point_labels.dart` | 感受点 → 日本語表示名の振り分け |
 | `point_summary_sheet.dart` | 選択中の感受点のサイン・度数・ハウスと関連アスペクト |
 
@@ -445,6 +446,27 @@ flutter test       # ホスト側テスト（数秒）
 `chart_geometry.dart` が角度を減らす向きに写している。
 
 配色・情報密度・半径配分は実機で見てから調整する前提の素案値。
+
+### 記号フォントを同梱している
+
+♈〜♓（12 サイン）と ♀ ♂ は Unicode の既定が**絵文字表示**のため、端末のフォントに
+任せると色付きのバッジになり、単色の ☿ ♄ ♃ と混ざる。Android の実機で確認した。
+iOS でも同じ符号位置なので同様になる。
+
+対処として **Noto Sans Symbols**（SIL OFL、145KB）を `assets/fonts/` に同梱し、
+`chart_symbols.dart` の `symbolFontFamily` で明示的に当てている。
+異体字セレクタ U+FE0E と、端末フォント名を並べた `fontFamilyFallback` は
+どちらも効かなかった。
+
+太陽 ☉・⊗（Part of Fortune）・℞（逆行）は同梱フォントに無いが、どれも絵文字表示が
+既定ではない符号位置なので端末の既定フォントが単色で描く。この 3 字のために
+Noto Sans Symbols 2（656KB）を積むのは割に合わないので外してある。
+
+**アセットの宣言が外れると黙って絵文字へ戻る。** 実機を見るまで気づけないので、
+[symbol_font_test.dart](../test/presentation/symbol_font_test.dart) が
+フォントの存在・`pubspec.yaml` の宣言・cmap に必要な字形があることを検査する。
+SIL OFL は再配布時にライセンス全文の添付を求めるので `OFL.txt` も同梱し、
+その存在も検査している。
 
 ### 情報量と露出は別の問題
 
