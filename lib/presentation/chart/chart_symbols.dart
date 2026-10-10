@@ -5,20 +5,15 @@
 ///
 /// Unicode の占星術記号を使う。
 ///
-/// ## 未解決: Android で一部が絵文字になる
+/// ## 絵文字化を避けるために同梱フォントを当てる
 ///
 /// ♈〜♓（サイン 12 種）と ♀ ♂ は Unicode の既定が絵文字表示のため、
-/// Android では色付きのバッジで描かれ、単色の ☿ ♄ ♃ などと混ざる。
-/// 実機で確認済み。
+/// 端末のフォントに任せると色付きのバッジになり、単色の ☿ ♄ ♃ と混ざる。
+/// Android の実機で確認した。iOS でも同じ符号位置なので同様になる。
 ///
-/// 次の 2 つを試したがどちらも効かなかった。
-///
-/// - 異体字セレクタ U+FE0E（テキスト表示の要求）を付ける
-/// - `fontFamilyFallback` に記号フォントを指定する
-///
-/// 残る手は「記号を自前で描く」「記号フォントを同梱する」
-/// 「日本語の短い表記にする」のいずれか。見た目の判断が要るので保留中。
-/// U+FE0E 自体は Unicode 上は正しい指定なので付けたままにしてある。
+/// 対処として Noto Sans Symbols を同梱し、[symbolFontFamily] で明示的に当てる。
+/// 異体字セレクタ U+FE0E と、端末フォント名を並べた `fontFamilyFallback` は
+/// どちらも効かなかった。
 library;
 
 import '../../domain/ephemeris/ephemeris_body.dart';
@@ -27,10 +22,22 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/lunar_node_direction.dart';
 import '../../domain/model/zodiac_sign.dart';
 
+/// 記号を描くフォント。pubspec.yaml で同梱している。
+///
+/// 12 サイン・♀ ♂・月・水星〜冥王星・ノード・キロン・小惑星・リリスを持つ。
+const String symbolFontFamily = 'NotoSansSymbols';
+
+/// [symbolFontFamily] に無い記号。
+///
+/// 太陽 ☉（U+2609）・⊗（Part of Fortune）・℞（逆行）はこのフォントに無い。
+/// どれも**絵文字表示が既定ではない**符号位置なので、端末の既定フォントが
+/// 単色で描く。実機で確認済み。
+const Set<int> codePointsFromSystemFont = <int>{0x2609, 0x2297, 0x211E};
+
 /// テキスト表示を要求する異体字セレクタ。
 ///
-/// これが無いと Android の絵文字フォントが優先され、
-/// 記号が色付きのバッジになる。
+/// 同梱フォントを当てれば不要だが、Unicode 上は正しい指定なので残す。
+/// フォントの指定が外れたときの保険にもなる。
 const String textPresentationSelector = '︎';
 
 /// 記号にテキスト表示を強制する。

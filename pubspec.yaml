@@ -35,3 +35,24 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # 占星術記号を単色で描くためのフォント。
+  #
+  # ♈〜♓ と ♀ ♂ は Unicode の既定が絵文字表示のため、端末のフォントに任せると
+  # Android でも iOS でも色付きのバッジになり、単色の記号と混ざる。
+  # 異体字セレクタ U+FE0E と fontFamilyFallback のどちらも効かなかったので、
+  # フォントを同梱して明示的に当てる。
+  #
+  # Noto Sans Symbols が 12 サイン・♀ ♂・月・水星〜冥王星・ノード・
+  # キロン・小惑星・リリスを持つ。
+  #
+  # 太陽 ☉（U+2609）・⊗（Part of Fortune）・℞（逆行）はこのフォントに
+  # 無いが、どれも**絵文字表示が既定ではない**符号位置なので、端末の
+  # 既定フォントが単色で描く。実機で確認済み。
+  # このためだけに Noto Sans Symbols 2（656KB）を積むのは割に合わない。
+  #
+  # SIL Open Font License 1.1。全文は assets/fonts/OFL.txt。
+  fonts:
+    - family: NotoSansSymbols
+      fonts:
+        - asset: assets/fonts/NotoSansSymbols-Regular.ttf

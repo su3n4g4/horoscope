@@ -176,6 +176,7 @@ class HoroscopeWheelPainter extends CustomPainter {
         pointOnCircle(center, layout.signGlyph, middle),
         color: palette.text,
         fontSize: 16,
+        asSymbol: true,
       );
     }
   }
@@ -334,6 +335,7 @@ class HoroscopeWheelPainter extends CustomPainter {
         glyphCenter,
         color: dimmed ? palette.dimmedText : palette.text,
         fontSize: 18,
+        asSymbol: true,
       );
 
       if (point is MovingChartPoint && point.isRetrograde) {
@@ -343,6 +345,7 @@ class HoroscopeWheelPainter extends CustomPainter {
           glyphCenter + const Offset(13, 8),
           color: dimmed ? palette.dimmedText : palette.text,
           fontSize: 10,
+          asSymbol: true,
         );
       }
 
@@ -407,17 +410,27 @@ class HoroscopeWheelPainter extends CustomPainter {
 
   // ------------------------------------------------------------------
 
+  /// 文字を中心揃えで描く。
+  ///
+  /// [asSymbol] が true のときは同梱の記号フォントを当てる。
+  /// 端末のフォントに任せると ♈〜♓ や ♀ ♂ が絵文字になるため。
+  /// ハウス番号のような数字は既定フォントのほうが読みやすいので false。
   void _drawText(
     Canvas canvas,
     String text,
     Offset center, {
     required Color color,
     required double fontSize,
+    bool asSymbol = false,
   }) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: fontSize),
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontFamily: asSymbol ? symbolFontFamily : null,
+        ),
       ),
       textDirection: textDirection,
     )..layout();
