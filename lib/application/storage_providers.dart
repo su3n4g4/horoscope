@@ -57,19 +57,26 @@ final restoreSavedStateProvider = FutureProvider<void>((ref) async {
 /// 表示設定の変更を保存へ反映する。
 ///
 /// 「毎回保存ボタンを押させない」要件なので、変更のたびに書き込む。
-/// 保存に失敗しても表示は続ける。
-void listenAndPersistDisplaySettings(Ref ref) {
+/// **保存に失敗しても表示は続ける。** フィルタが保存できないことは
+/// 操作を止める理由にならない。
+///
+/// 監視を始めるには、起動時にこの provider を watch する。
+final persistDisplaySettingsProvider = Provider<void>((ref) {
   Future<void> persist() async {
-    final repository =
-        await ref.read(displaySettingsRepositoryProvider.future);
-    await repository.save(
-      DisplaySettings(
-        pointFilter: ref.read(pointDisplayFilterProvider),
-        aspectFilter: ref.read(aspectFilterProvider),
-      ),
-    );
+    try {
+      final repository =
+          await ref.read(displaySettingsRepositoryProvider.future);
+      await repository.save(
+        DisplaySettings(
+          pointFilter: ref.read(pointDisplayFilterProvider),
+          aspectFilter: ref.read(aspectFilterProvider),
+        ),
+      );
+    } on Object {
+      // 保存できなくても操作は続けられる。
+    }
   }
 
   ref.listen(pointDisplayFilterProvider, (_, _) => persist());
   ref.listen(aspectFilterProvider, (_, _) => persist());
-}
+});

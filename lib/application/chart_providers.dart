@@ -28,6 +28,7 @@ import '../domain/model/chart_type.dart';
 import '../domain/model/horoscope_chart.dart';
 import '../domain/settings/aspect_filter.dart';
 import '../domain/settings/calculation_settings.dart';
+import '../domain/settings/display_settings.dart';
 import '../domain/settings/point_display_filter.dart';
 import 'ephemeris_providers.dart';
 
@@ -89,14 +90,14 @@ final selectedChartTypeProvider = StateProvider<ChartType>(
   (ref) => ChartType.natal,
 );
 
-/// 円に表示する感受点の絞り込み。
+/// 円に表示する感受点の絞り込み。既定は D-09。
 final pointDisplayFilterProvider = StateProvider<PointDisplayFilter>(
-  (ref) => PointDisplayFilter.defaults(),
+  (ref) => DisplaySettings.defaults().pointFilter,
 );
 
-/// 表示するアスペクトの絞り込み。
+/// 円に引くアスペクト線の絞り込み。既定は D-10（メジャーのみ）。
 final aspectFilterProvider = StateProvider<AspectFilter>(
-  (ref) => AspectFilter.defaults(),
+  (ref) => DisplaySettings.defaults().aspectFilter,
 );
 
 /// チャート上で選択中の感受点。null なら未選択。

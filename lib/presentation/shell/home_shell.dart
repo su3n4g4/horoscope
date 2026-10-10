@@ -32,6 +32,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     // 起動時に保存済みの出生情報と表示設定を読み戻す。
     ref.watch(restoreSavedStateProvider);
+    // 表示フィルタの変更を自動保存する。保存ボタンは置かない。
+    ref.watch(persistDisplaySettingsProvider);
 
     return Scaffold(
       // IndexedStack はタブを切り替えても各ページの状態を保持する。
