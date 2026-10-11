@@ -18,8 +18,12 @@
 ///
 /// 抽出ルール（[_keep] を参照）:
 ///
-/// - 日本は人口 15,000 以上をすべて（都道府県庁所在地と主要都市を確実に含める）
-/// - 海外は人口 30 万以上、および各国の首都
+/// - 都道府県庁所在地と各国の首都は人口によらず残す
+/// - 日本はそれに加えて人口 20 万以上
+/// - 海外はそれに加えて人口 30 万以上
+///
+/// 日本の全市区町村（人口 15,000 以上で 1,300 件）は入れない。
+/// 一覧が長くなるわりに、出生地として選ばれる確率が低い。
 library;
 
 import 'dart:convert';
@@ -28,8 +32,21 @@ import 'dart:io';
 /// 海外の収録下限人口。第 3 引数で上書きできる（容量を比べるため）。
 const int defaultForeignPopulationFloor = 300000;
 
-/// 首都の feature code。人口が下限未満でも残す。
+/// 日本の収録下限人口。第 4 引数で上書きできる。
+///
+/// 海外より低いのは、出生地として選ばれる確率が高いため。
+/// ただし全市区町村までは入れない（1,300 件あって一覧が重くなる）。
+const int defaultJapanPopulationFloor = 200000;
+
+/// 国の首都の feature code。人口が下限未満でも残す。
 const String capitalFeatureCode = 'PPLC';
+
+/// 第 1 行政区画（日本では都道府県）の中心地の feature code。
+///
+/// **日本にだけ適用する。** 海外にも適用すると州都・省都が 600 件ほど
+/// 増えてしまい、絞り込んだ意味がなくなる。
+/// 日本の県庁所在地 46 件がこれで、東京だけは [capitalFeatureCode]。
+const String firstOrderSeatFeatureCode = 'PPLA';
 
 void main(List<String> args) {
   if (args.isEmpty) {
@@ -46,6 +63,8 @@ void main(List<String> args) {
   final foreignFloor = args.length > 2
       ? int.parse(args[2])
       : defaultForeignPopulationFloor;
+  final japanFloor =
+      args.length > 3 ? int.parse(args[3]) : defaultJapanPopulationFloor;
 
   final admin1 = _readAdmin1(File('${source.path}/admin1.txt'));
   final countries = _readCountries(File('${source.path}/countryInfo.txt'));
@@ -69,6 +88,7 @@ void main(List<String> args) {
       population: population,
       featureCode: featureCode,
       foreignFloor: foreignFloor,
+      japanFloor: japanFloor,
     )) {
       continue;
     }
@@ -119,9 +139,16 @@ bool _keep({
   required int population,
   required String featureCode,
   required int foreignFloor,
+  required int japanFloor,
 }) {
-  if (countryCode == 'JP') return true;
+  // 各国の首都は人口によらず残す。
   if (featureCode == capitalFeatureCode) return true;
+
+  if (countryCode == 'JP') {
+    // 県庁所在地も人口によらず残す（鳥取・山口などは 20 万に届かない）。
+    if (featureCode == firstOrderSeatFeatureCode) return true;
+    return population >= japanFloor;
+  }
   return population >= foreignFloor;
 }
 

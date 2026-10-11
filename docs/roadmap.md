@@ -42,7 +42,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 在室ハウスの外部照合 | **未実施（データは入手済み）** | astro.com のデータ書には天体ごとの「室」列があり、18 天体ぶんの在室ハウスを照合できる。`HouseCalculator` の外部検証になる。実施には [external_reference.dart](../test/support/external_reference.dart) の observation に `house` を足す必要がある（ハーネス変更） |
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
 | DST 曖昧時刻の警告表示 | **完了**（2026-10-11） | 入力画面とチャート画面の両方に出す。自動補正はせず、採ったオフセットを表示する |
-| 出生地の入力の負担 | **完了**（2026-10-11） | `D-11` を (a) 手入力から (b) オフライン一覧へ変更。GeoNames（CC BY 4.0）から 3,331 件・378KB を同梱し、日本語・英語・読み仮名で引ける。一覧に無い地点は従来どおり手入力できる。データの作り直しは [tool/build_place_dataset.dart](../tool/build_place_dataset.dart) |
+| 出生地の入力の負担 | **完了**（2026-10-11） | `D-11` を (a) 手入力から (b) オフライン一覧へ変更。GeoNames（CC BY 4.0）から 2,169 件・251KB を同梱し（日本は県庁所在地と人口 20 万以上の 138 件）、日本語・英語・読み仮名で引ける。一覧に無い地点は従来どおり手入力できる。データの作り直しは [tool/build_place_dataset.dart](../tool/build_place_dataset.dart) |
 | `HoroscopeChart` にアスペクトを載せる | **完了**（2026-10-10） | `aspects` / `crossChartAspects` を保持し、`NatalChartCalculator` が組み立て後に計算して詰め直す。振り分け（同一チャート内とクロスチャート）は構築時に検証する |
 
 ---

@@ -117,6 +117,23 @@ void main() {
       }
     });
 
+    test('47 都道府県すべてに地点がある', () {
+      // 日本は「県庁所在地 + 人口 20 万以上」で絞っている。
+      // 県庁所在地が落ちると、その県の出生地が 1 つも選べなくなる。
+      final prefectures = catalog.places
+          .where((place) => place.country == 'Japan')
+          .map((place) => place.admin1)
+          .toSet();
+      expect(prefectures, hasLength(47));
+    });
+
+    test('人口 20 万に満たない県庁所在地も入っている', () {
+      // 鳥取・山口などは人口で切ると落ちる。feature code で拾っている。
+      for (final name in <String>['鳥取', '山口', '甲府']) {
+        expect(catalog.search(name), isNotEmpty, reason: name);
+      }
+    });
+
     test('主要な日本の都市は読み仮名でも引ける', () {
       // 読み仮名は GeoNames に入っている分だけで、全件は埋まらない
       // （東京には無い）。入っているものが引けることだけを見る。
