@@ -1,0 +1,29 @@
+places.json のデータについて
+================================
+
+出どころ: GeoNames geographical database
+  https://www.geonames.org/
+
+ライセンス: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  法的条文: https://creativecommons.org/licenses/by/4.0/legalcode
+
+使用したファイル（https://download.geonames.org/export/dump/ より取得）:
+
+  cities15000.txt          人口 15,000 以上の都市
+  admin1CodesASCII.txt     第 1 行政区画の名前
+  countryInfo.txt          国名
+  alternatenames/JP.zip    日本の地名の日本語表記
+
+加えた変更（CC BY 4.0 は改変を認めており、改変した旨の表示を求めている）:
+
+  - 収録範囲を絞った。日本は人口 15,000 以上のすべて、
+    海外は人口 300,000 以上および各国の首都
+  - 必要な列だけを残した（地名・日本語表記・第 1 行政区画・国・
+    緯度・経度・タイムゾーン）
+  - 緯度・経度を小数 4 桁へ丸めた
+  - 日本語表記を 1 件だけ選んで付けた。日本の地名は言語タグが `ja` の
+    別名から、海外の地名はカタカナまたはひらがなを含む別名から
+  - JSON へ変換した
+
+変換手順は tool/build_place_dataset.dart に書いてある。

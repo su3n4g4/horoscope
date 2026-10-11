@@ -1,7 +1,9 @@
 /// 出生情報の入力・編集。
 ///
-/// **素案。** 緯度経度とタイムゾーンは直接入力（docs/decisions.md の D-11）。
-/// バックエンドを使わない方針なので地名検索は行わない。
+/// 出生地は**同梱した一覧から選ぶ**か、直接入力する
+/// （docs/decisions.md の D-11。当初は手入力のみだった）。
+/// バックエンドを使わない方針なのでオンラインの地名検索は行わない。
+/// 一覧はアプリに同梱したデータだけを引く。
 ///
 /// 出生時刻は壁時計時刻として扱う。端末のタイムゾーンは一切使わない。
 library;
@@ -13,6 +15,7 @@ import '../../application/chart_providers.dart';
 import '../../application/storage_providers.dart';
 import '../../core/time_zone.dart';
 import '../../domain/model/birth_data.dart';
+import 'place_picker_sheet.dart';
 
 class BirthDataForm extends ConsumerStatefulWidget {
   const BirthDataForm({super.key});
@@ -112,6 +115,24 @@ class _BirthDataFormState extends ConsumerState<BirthDataForm> {
         _ambiguous = false;
       });
     }
+  }
+
+  /// 一覧から選んだ地点を入力欄へ書き写す。
+  ///
+  /// **保存するのは書き写した値だけ。** 地点データへの参照は残さない。
+  /// 選んだあとで緯度・経度を手で直してもよい。
+  Future<void> _pickPlace() async {
+    final place = await showPlacePickerSheet(context);
+    if (place == null || !mounted) return;
+
+    setState(() {
+      _placeName.text = place.birthDataPlaceName;
+      _latitude.text = place.latitude.toString();
+      _longitude.text = place.longitude.toString();
+      _timeZone.text = place.timeZoneId;
+    });
+    // 地点が変わればタイムゾーンも変わる。DST の曖昧さを見直す。
+    _checkTimeZone();
   }
 
   Future<void> _save() async {
@@ -222,6 +243,14 @@ class _BirthDataFormState extends ConsumerState<BirthDataForm> {
                 ],
               ),
             ),
+          const SizedBox(height: 12),
+          // 一覧から選ぶと、地名・緯度・経度・タイムゾーンがまとめて入る。
+          // 一覧に無い地点は下の欄へ直接入力できる（D-11）。
+          OutlinedButton.icon(
+            onPressed: _pickPlace,
+            icon: const Icon(Icons.travel_explore_outlined),
+            label: const Text('一覧から出生地を選ぶ'),
+          ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _placeName,

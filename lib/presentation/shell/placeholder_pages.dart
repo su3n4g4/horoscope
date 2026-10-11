@@ -106,8 +106,23 @@ class SettingsPage extends ConsumerWidget {
           const Card(
             child: ListTile(
               title: Text('表示設定'),
-              subtitle: Text('Phase 4 で実装します'),
+              subtitle: Text('チャート画面の「表示」から変更できます'),
               enabled: false,
+            ),
+          ),
+          // 同梱データの表示義務（CC BY 4.0）を果たす場所。
+          // 全文は assets/places/LICENSE.txt と assets/fonts/OFL.txt。
+          Card(
+            child: ListTile(
+              title: const Text('同梱データとライセンス'),
+              subtitle: const Text(
+                '地点データ: GeoNames（CC BY 4.0、改変あり）\n'
+                '記号フォント: Noto Sans Symbols（SIL OFL 1.1）',
+              ),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'ホロスコープ',
+              ),
             ),
           ),
         ],
