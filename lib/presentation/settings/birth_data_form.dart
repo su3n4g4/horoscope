@@ -17,14 +17,51 @@ import '../../core/time_zone.dart';
 import '../../domain/model/birth_data.dart';
 import 'place_picker_sheet.dart';
 
-class BirthDataForm extends ConsumerStatefulWidget {
+/// 保存済みの出生情報を読み戻すまで入力欄を組まない。
+///
+/// **入力欄は `initState` で provider の値を 1 度だけ写し取る。** 読み戻しの
+/// 完了前に組むと空の状態を写してしまい、保存済みの出生情報があるのに
+/// 「未設定」に見える。`HomeShell` は `IndexedStack` で起動時に設定タブまで
+/// 組むので、待たない実装では必ずこの順序になる。
+///
+/// 読み戻しに失敗した場合は入力欄を出す（編集できないほうが困る）。
+/// 読めなかったことだけ添える。
+class BirthDataForm extends ConsumerWidget {
   const BirthDataForm({super.key});
 
   @override
-  ConsumerState<BirthDataForm> createState() => _BirthDataFormState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(restoreSavedStateProvider).when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                '保存済みの出生情報を読み込めませんでした。入力して保存できます。',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const _BirthDataFields(),
+            ],
+          ),
+          data: (_) => const _BirthDataFields(),
+        );
+  }
 }
 
-class _BirthDataFormState extends ConsumerState<BirthDataForm> {
+class _BirthDataFields extends ConsumerStatefulWidget {
+  const _BirthDataFields();
+
+  @override
+  ConsumerState<_BirthDataFields> createState() => _BirthDataFieldsState();
+}
+
+class _BirthDataFieldsState extends ConsumerState<_BirthDataFields> {
   final _formKey = GlobalKey<FormState>();
 
   late TextEditingController _name;
