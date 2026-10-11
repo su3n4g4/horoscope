@@ -34,11 +34,21 @@ class ChartPage extends ConsumerWidget {
           child: _ChartTypeSelector(),
         ),
       ),
-      body: chartAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorBody(error: error),
-        data: (chart) =>
-            chart == null ? const _NoBirthDataBody() : _ChartBody(chart: chart),
+      // 警告はチャートの外側に出す。計算が失敗した場合でも
+      // 「時刻が一意に定まっていない」ことは伝える必要がある。
+      body: Column(
+        children: <Widget>[
+          const _AmbiguousTimeWarning(),
+          Expanded(
+            child: chartAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _ErrorBody(error: error),
+              data: (chart) => chart == null
+                  ? const _NoBirthDataBody()
+                  : _ChartBody(chart: chart),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -144,6 +154,58 @@ class _ChartBody extends ConsumerWidget {
     }
 
     return best?.point;
+  }
+}
+
+/// DST の切替にかかった出生時刻の警告。
+///
+/// **自動補正はしない。** どちら側のオフセットを採ったかを出して、
+/// 利用者が入力時刻を見直せるようにするだけ。時刻が 1 時間ずれると
+/// ハウスとアングルが大きく動くので、黙って進めない。
+class _AmbiguousTimeWarning extends ConsumerWidget {
+  const _AmbiguousTimeWarning();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resolved = ref.watch(birthInstantProvider);
+    if (resolved == null || !resolved.isAmbiguous) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    final offset = resolved.offset;
+    final sign = offset.isNegative ? '-' : '+';
+    final absolute = offset.abs();
+    final hours = absolute.inHours.toString().padLeft(2, '0');
+    final minutes = (absolute.inMinutes % 60).toString().padLeft(2, '0');
+
+    return Container(
+      width: double.infinity,
+      color: theme.colorScheme.errorContainer,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.warning_amber_outlined,
+            size: 18,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '入力された出生時刻は夏時間の切替にかかっており、'
+              'UTC が一意に定まりません。'
+              '${resolved.abbreviation}（UTC$sign$hours:$minutes）'
+              'として計算しています。時刻の見直しをおすすめします。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onErrorContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

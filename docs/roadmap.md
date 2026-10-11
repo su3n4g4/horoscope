@@ -26,8 +26,8 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | [1](#phase-1-ネイタルの土台) | ネイタルの土台（ドメインモデル・主要10天体・アングル） | **完了** |
 | [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | **完了** |
 | [3](#phase-3-アスペクト) | アスペクト | **完了** |
-| [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | **次はここ** |
-| [5](#phase-5-トランジット) | トランジット | 未着手 |
+| [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | **完了** |
+| [5](#phase-5-トランジット) | トランジット | **次はここ** |
 | [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | 未着手 |
 | [7](#phase-7-一覧画面) | 一覧画面と詳細 | 未着手 |
 | [8](#phase-8-ai-出力) | AI 出力 | 未着手 |
@@ -41,7 +41,8 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 外部照合の残り | 未照合 2 天体 + Vertex | `osculatingLilith` / `interpolatedLilith` と `vertex` は astro.com の出力に含まれていなかった。[test/external/astro_com_reference.json](../test/external/astro_com_reference.json) に行を足すだけで照合対象になる |
 | 在室ハウスの外部照合 | **未実施（データは入手済み）** | astro.com のデータ書には天体ごとの「室」列があり、18 天体ぶんの在室ハウスを照合できる。`HouseCalculator` の外部検証になる。実施には [external_reference.dart](../test/support/external_reference.dart) の observation に `house` を足す必要がある（ハーネス変更） |
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
-| DST 曖昧時刻の警告表示 | 未配線 | `ResolvedInstant.isAmbiguous` は算出済み。表示は Phase 4 |
+| DST 曖昧時刻の警告表示 | **完了**（2026-10-11） | 入力画面とチャート画面の両方に出す。自動補正はせず、採ったオフセットを表示する |
+| 出生地の入力の負担 | **未着手（再検討の候補）** | 緯度・経度の手入力が使いにくいという評価（2026-10-11）。`D-11` は (a) 手入力で確定しているが、(b) 主要都市のオフライン一覧の同梱に切り替える余地がある。`BirthData` の形は変わらないので、入力画面だけの変更で済む |
 | `HoroscopeChart` にアスペクトを載せる | **完了**（2026-10-10） | `aspects` / `crossChartAspects` を保持し、`NatalChartCalculator` が組み立て後に計算して詰め直す。振り分け（同一チャート内とクロスチャート）は構築時に検証する |
 
 ---
@@ -203,9 +204,10 @@ Phase 3
       — 種別の定義値・角度の内訳・両端の位置・同一ペアの他候補（D-06）。**解釈は出さない**
 - [x] 表示設定のローカル保存
 - [x] 出生情報の入力・編集画面と永続化
-- [ ] DST 曖昧時刻の警告表示
-      — 入力画面では警告を出している。残りはチャート側の表示
-- [ ] UI 状態の Widget Test
+- [x] DST 曖昧時刻の警告表示
+      — 入力画面とチャート画面の両方。**自動補正はせず**、採ったオフセットを出す
+- [x] UI 状態の Widget Test
+      — [chart_page_test.dart](../test/presentation/chart_page_test.dart)
 
 **描画ロジックはドメインへ持ち込まない。** 座標計算と色は presentation 層。
 ドメインモデルに `toOffset()` や `color` を持たせない。
@@ -221,10 +223,14 @@ Phase 3
       — 実際の置き場は `test/application/chart_providers_test.dart` /
       `test/application/display_settings_flow_test.dart` /
       `test/application/aspect_list_test.dart`（分離は application 層の provider で検証している）
+      と `test/presentation/chart_page_test.dart`（画面側の状態の出入り）
+
+**満たした**（2026-10-11）。実機でも円・表示フィルタ・アスペクト一覧・
+詳細・選択強調を確認した。
 
 ### 要判断
 
-`D-09` `D-10` `D-11`
+`D-09` `D-10` `D-11` `D-19`
 
 ---
 

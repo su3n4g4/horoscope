@@ -19,6 +19,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/time_zone.dart';
 import '../domain/calculation/natal_chart_calculator.dart';
 import '../domain/model/aspect.dart';
 import '../domain/model/birth_data.dart';
@@ -45,6 +46,28 @@ final birthDataProvider = StateProvider<BirthData?>((ref) => null);
 final calculationSettingsProvider = StateProvider<CalculationSettings>(
   (ref) => CalculationSettings.defaults(),
 );
+
+/// 出生時刻を UTC へ解決した結果。出生情報が未設定なら null。
+///
+/// **チャート側の警告表示に使う。** `isAmbiguous` が立つのは、入力された
+/// 壁時計時刻が DST の切替にかかっていて UTC が一意に定まらない場合
+/// （天文計算の前提が揺れるので、黙って進めずに画面へ出す）。
+///
+/// タイムゾーン ID が解決できないときは null を返す。実在の検証は
+/// 入力画面が行っており、ここで例外を投げてもチャートが出せなくなるだけ。
+final birthInstantProvider = Provider<ResolvedInstant?>((ref) {
+  final birthData = ref.watch(birthDataProvider);
+  if (birthData == null) return null;
+
+  try {
+    return TimeZoneService.resolve(
+      zoneId: birthData.timeZoneId,
+      localWallClock: birthData.localWallClock,
+    );
+  } on Object {
+    return null;
+  }
+});
 
 // --------------------------------------------------------------------------
 // 計算結果。表示状態には依存しない。

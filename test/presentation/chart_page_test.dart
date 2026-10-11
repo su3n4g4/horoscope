@@ -1,0 +1,200 @@
+/// チャート画面の UI 状態の検証。
+///
+/// **画面の見た目ではなく状態の出入りを見る。** 配色や密度は実機で判断する。
+/// ここで固定するのは「どの状態のときに何が出るか」と
+/// 「操作しても計算データが減らないか」。
+///
+/// 天体位置は [SyntheticEphemerisGateway] の任意値を使う。実測値に依存
+/// させないため（日付を変えても壊れない）。**占星術的な正しさはここでは見ない。**
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:horoscope/application/chart_providers.dart';
+import 'package:horoscope/application/ephemeris_providers.dart';
+import 'package:horoscope/core/time_zone.dart';
+import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
+import 'package:horoscope/domain/model/birth_data.dart';
+import 'package:horoscope/domain/model/chart_type.dart';
+import 'package:horoscope/domain/settings/point_display_filter.dart';
+import 'package:horoscope/presentation/chart/chart_page.dart';
+
+import '../support/synthetic_ephemeris_gateway.dart';
+
+/// 全天体に別々の黄経を割り当てたゲートウェイ。
+///
+/// 値そのものに意味は無い。重ならないように散らしてあるだけ。
+SyntheticEphemerisGateway buildGateway() {
+  final bodies = EphemerisBody.values;
+  return SyntheticEphemerisGateway(
+    longitudes: <EphemerisBody, double>{
+      for (var index = 0; index < bodies.length; index++)
+        bodies[index]: (index * 360.0 / bodies.length) % 360.0,
+    },
+  );
+}
+
+BirthData buildBirthData() => BirthData(
+      id: 'self',
+      name: 'テスト',
+      localWallClock: DateTime(1994, 2, 4, 20, 1),
+      timeZoneId: 'Asia/Tokyo',
+      placeName: 'Sendai',
+      latitude: 38.25,
+      longitude: 140.88333333333333,
+    );
+
+/// DST の切替にかかる出生時刻。
+///
+/// 米国東部の 2026-03-08 02:30 は存在しない（02:00 → 03:00）。
+/// tzdata に基づく事実で、占星術上の判断ではない。
+BirthData buildAmbiguousBirthData() => BirthData(
+      id: 'self',
+      name: 'テスト',
+      localWallClock: DateTime(2026, 3, 8, 2, 30),
+      timeZoneId: 'America/New_York',
+      placeName: 'New York',
+      latitude: 40.7,
+      longitude: -74.0,
+    );
+
+void main() {
+  setUpAll(TimeZoneService.ensureInitialized);
+
+  /// チャート画面を 1 枚立てる。[birthData] が null なら未設定の状態。
+  Future<ProviderContainer> pumpChartPage(
+    WidgetTester tester, {
+    BirthData? birthData,
+  }) async {
+    final container = ProviderContainer(
+      overrides: <Override>[
+        ephemerisGatewayProvider.overrideWithValue(buildGateway()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    if (birthData != null) {
+      container.read(birthDataProvider.notifier).state = birthData;
+    }
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ChartPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  group('出生情報の有無', () {
+    testWidgets('未設定なら入力を促す', (tester) async {
+      await pumpChartPage(tester);
+      expect(find.textContaining('出生情報が未設定です'), findsOneWidget);
+    });
+
+    testWidgets('設定済みなら円が描かれる', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+      expect(find.byType(CustomPaint), findsWidgets);
+      expect(find.textContaining('出生情報が未設定です'), findsNothing);
+    });
+  });
+
+  group('DST 曖昧時刻の警告', () {
+    testWidgets('切替にかかる時刻では警告が出る', (tester) async {
+      await pumpChartPage(tester, birthData: buildAmbiguousBirthData());
+      expect(find.textContaining('UTC が一意に定まりません'), findsOneWidget);
+    });
+
+    testWidgets('通常の時刻では出ない', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+      expect(find.textContaining('UTC が一意に定まりません'), findsNothing);
+    });
+
+    testWidgets('出生情報が未設定なら出ない', (tester) async {
+      await pumpChartPage(tester);
+      expect(find.textContaining('UTC が一意に定まりません'), findsNothing);
+    });
+  });
+
+  group('チャート種別の切替', () {
+    testWidgets('トランジットを選ぶと未実装の案内が出る', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedChartTypeProvider), ChartType.transit);
+      expect(find.textContaining('Phase 5・6 で実装します'), findsOneWidget);
+    });
+  });
+
+  group('選択状態', () {
+    testWidgets('選ぶと要約が出て、閉じると消える', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final chart = await container.read(natalChartProvider.future);
+      final sun = chart!.planetOf(EphemerisBody.sun)!;
+
+      container.read(selectedChartPointProvider.notifier).state =
+          sun.refIn(ChartType.natal);
+      await tester.pumpAndSettle();
+      expect(find.text('関連アスペクト'), findsWidgets);
+
+      await tester.tap(find.byTooltip('選択を解除'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedChartPointProvider), isNull);
+      // 選択を外しても計算データは残る。
+      expect(
+        (await container.read(natalChartProvider.future))!.points,
+        isNotEmpty,
+      );
+    });
+  });
+
+  group('表示フィルタの Bottom Sheet', () {
+    testWidgets('切り替えると即時に反映され、計算結果は減らない', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final before = container.read(visiblePointsProvider).length;
+      final calculated =
+          (await container.read(natalChartProvider.future))!.points.length;
+
+      await tester.tap(find.text('表示'));
+      await tester.pumpAndSettle();
+
+      // 既定で円に出ていないグループを足す。
+      await tester.tap(find.text('キロン'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(pointDisplayFilterProvider)
+            .allowsGroup(ChartPointGroup.chiron),
+        isTrue,
+      );
+      expect(container.read(visiblePointsProvider).length, greaterThan(before));
+      expect(
+        (await container.read(natalChartProvider.future))!.points.length,
+        calculated,
+      );
+    });
+  });
+
+  group('アスペクト一覧の Bottom Sheet', () {
+    testWidgets('開くと件数と行が出る', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+
+      final listed = container.read(listedAspectsProvider).length;
+      final total =
+          (await container.read(natalChartProvider.future))!.aspects.length;
+      expect(find.text('$listed / $total 件'), findsOneWidget);
+    });
+  });
+}
