@@ -189,20 +189,21 @@ Phase 3
 
 ### タスク
 
-- [ ] チャート画面のチャート種別切替（Segmented Control）
-- [ ] ホロスコープ円の描画（`CustomPainter`）— 12 サイン・12 ハウス・アングル・天体・アスペクト線
+- [x] チャート画面のチャート種別切替（Segmented Control）
+- [x] ホロスコープ円の描画（`CustomPainter`）— 12 サイン・12 ハウス・アングル・天体・アスペクト線
+      — 記号フォントを同梱して絵文字化を解消済み。**天体が密集する領域の重なりは調整途中**
 - [x] `selectedChartPoint`（表示状態。計算データを書き換えない）
       — provider と関連アスペクトの絞り込みまで。タップ操作は下の項目
-- [ ] 天体・感受点のタップと関連アスペクト強調、空白タップで選択解除
-- [ ] 表示フィルタ（Bottom Sheet。即時反映、保存ボタン不要）
-      — 状態層（`PointDisplayFilter` と provider）は実装済み。残りは Bottom Sheet の UI
-- [ ] アスペクト Bottom Sheet（カテゴリフィルタ付き）
+- [x] 天体・感受点のタップと関連アスペクト強調、空白タップで選択解除
+      — 選択外を淡くし、関連アスペクト線だけを残す。空白タップで解除
+- [x] 表示フィルタ（Bottom Sheet。即時反映、保存ボタン不要）
+- [x] アスペクト Bottom Sheet（カテゴリフィルタ付き）
+      — 一覧のフィルタは円の線とは別の状態。既定は全カテゴリ、並びはオーブの狭い順
 - [ ] アスペクト詳細表示
 - [x] 表示設定のローカル保存
-      — `DisplaySettings` とファイル実装。起動時の読み込みと変更時の保存の配線は UI と一緒に
-- [ ] 出生情報の入力・編集画面と永続化
-      — 永続化（`BirthDataRepository` とファイル実装）は完了。残りは入力・編集画面
+- [x] 出生情報の入力・編集画面と永続化
 - [ ] DST 曖昧時刻の警告表示
+      — 入力画面では警告を出している。残りはチャート側の表示
 - [ ] UI 状態の Widget Test
 
 **描画ロジックはドメインへ持ち込まない。** 座標計算と色は presentation 層。
@@ -216,6 +217,9 @@ Phase 3
 - 表示フィルタを変えても計算結果が破棄されない（provider の分離をテストで確認）
 - 選択状態の変更が計算データを変えない
 - 期待されるテスト: `test/presentation/chart_selection_test.dart` / `test/presentation/display_filter_test.dart`
+      — 実際の置き場は `test/application/chart_providers_test.dart` /
+      `test/application/display_settings_flow_test.dart` /
+      `test/application/aspect_list_test.dart`（分離は application 層の provider で検証している）
 
 ### 要判断
 

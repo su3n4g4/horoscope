@@ -14,6 +14,7 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
+import 'aspect_list_sheet.dart';
 import 'display_filter_sheet.dart';
 import 'horoscope_wheel_painter.dart';
 import 'point_summary_sheet.dart';
@@ -164,7 +165,7 @@ class _ChartActions extends StatelessWidget {
               label: const Text('表示'),
             ),
             TextButton.icon(
-              onPressed: null,
+              onPressed: () => showAspectListSheet(context),
               icon: const Icon(Icons.show_chart),
               label: const Text('アスペクト'),
             ),

@@ -100,6 +100,21 @@ final aspectFilterProvider = StateProvider<AspectFilter>(
   (ref) => DisplaySettings.defaults().aspectFilter,
 );
 
+/// アスペクト一覧の絞り込み。**円の線とは別の状態。**
+///
+/// 円は読めることを優先してメジャーだけを既定にしている（D-10）が、
+/// 一覧は「絞り込んでいない素の状態」から始める（D-09 の「一覧画面では
+/// 既定で全件見られるようにすれば情報量は失われない」に対応）。
+/// 一覧でカテゴリを切り替えても円の線は変わらない。
+///
+/// 探索のための一時状態なので保存しない（`DisplaySettings` に入れていない）。
+final aspectListFilterProvider = StateProvider<AspectFilter>(
+  (ref) => AspectFilter.defaults(),
+);
+
+/// 一覧を選択中の感受点に関わるものだけへ絞るか。
+final aspectListSelectedOnlyProvider = StateProvider<bool>((ref) => false);
+
 /// チャート上で選択中の感受点。null なら未選択。
 ///
 /// **表示制御にのみ使う。** 選択を変えても計算データは書き換わらない。
@@ -141,6 +156,31 @@ final visibleAspectsProvider = Provider<List<Aspect>>((ref) {
             visibleIds.contains(aspect.to.pointId),
       )
       .toList(growable: false);
+});
+
+/// 一覧に出すアスペクト。**オーブの狭い順に並べる。**
+///
+/// 円のフィルタ（`visibleAspectsProvider`）とは独立で、円に出していない
+/// 感受点のアスペクトも含む。一覧は情報量を優先する場所なので、
+/// 円の見やすさのために落とした点をここで落とす理由がない。
+///
+/// 並び順は表示上の選択であって、占星術的な強さの断定ではない。
+final listedAspectsProvider = Provider<List<Aspect>>((ref) {
+  final chart = ref.watch(natalChartProvider).valueOrNull;
+  if (chart == null) return const <Aspect>[];
+
+  var aspects = ref.watch(aspectListFilterProvider).apply(chart.aspects);
+
+  final selected = ref.watch(selectedChartPointProvider);
+  if (selected != null && ref.watch(aspectListSelectedOnlyProvider)) {
+    aspects = aspects
+        .where((aspect) => aspect.involves(selected))
+        .toList(growable: false);
+  }
+
+  final sorted = <Aspect>[...aspects]
+    ..sort((a, b) => a.orb.compareTo(b.orb));
+  return List<Aspect>.unmodifiable(sorted);
 });
 
 /// 選択中の感受点に関係するアスペクト。未選択なら空。
