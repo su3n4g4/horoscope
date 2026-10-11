@@ -129,7 +129,11 @@ class AspectDetailSheet extends ConsumerWidget {
                     onPressed: () {
                       ref.read(selectedChartPointProvider.notifier).state =
                           target;
-                      Navigator.of(context).pop();
+                      // 詳細だけ閉じると一覧が残って円が見えない。
+                      // 円まで戻す。
+                      Navigator.of(context).popUntil(
+                        (route) => route.isFirst,
+                      );
                     },
                     child: Text('${_labelOf(chart, target)}を円で見る'),
                   ),

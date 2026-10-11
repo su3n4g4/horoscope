@@ -158,11 +158,16 @@ final visibleAspectsProvider = Provider<List<Aspect>>((ref) {
       .toList(growable: false);
 });
 
-/// 一覧に出すアスペクト。**オーブの狭い順に並べる。**
+/// 一覧に出すアスペクト。**カテゴリ順、その中でオーブの狭い順に並べる。**
 ///
 /// 円のフィルタ（`visibleAspectsProvider`）とは独立で、円に出していない
 /// 感受点のアスペクトも含む。一覧は情報量を優先する場所なので、
 /// 円の見やすさのために落とした点をここで落とす理由がない。
+///
+/// オーブだけで並べると、許容オーブの狭い種別（9 ハーモニックは 1.0°）が
+/// 構造的に上位を占め、許容 8° のコンジャンクションが下へ沈む。
+/// カテゴリで区切ってからオーブで並べると、カテゴリの切替と並びが一致する
+/// （docs/decisions.md の D-19）。
 ///
 /// 並び順は表示上の選択であって、占星術的な強さの断定ではない。
 final listedAspectsProvider = Provider<List<Aspect>>((ref) {
@@ -179,7 +184,11 @@ final listedAspectsProvider = Provider<List<Aspect>>((ref) {
   }
 
   final sorted = <Aspect>[...aspects]
-    ..sort((a, b) => a.orb.compareTo(b.orb));
+    ..sort((a, b) {
+      final byCategory =
+          a.category.priority.compareTo(b.category.priority);
+      return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
+    });
   return List<Aspect>.unmodifiable(sorted);
 });
 

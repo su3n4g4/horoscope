@@ -11,7 +11,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | --- | --- |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
-| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-18` 全件回答済み**） |
+| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-19` 全件回答済み**） |
 | [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
@@ -198,7 +198,7 @@ Phase 3
       — 選択外を淡くし、関連アスペクト線だけを残す。空白タップで解除
 - [x] 表示フィルタ（Bottom Sheet。即時反映、保存ボタン不要）
 - [x] アスペクト Bottom Sheet（カテゴリフィルタ付き）
-      — 一覧のフィルタは円の線とは別の状態。既定は全カテゴリ、並びはオーブの狭い順
+      — 一覧のフィルタは円の線とは別の状態。既定は全カテゴリ、並びはカテゴリ順 → オーブ順（D-19）
 - [x] アスペクト詳細表示
       — 種別の定義値・角度の内訳・両端の位置・同一ペアの他候補（D-06）。**解釈は出さない**
 - [x] 表示設定のローカル保存

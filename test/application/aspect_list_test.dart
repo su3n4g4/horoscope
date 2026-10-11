@@ -82,10 +82,32 @@ void main() {
     });
   });
 
-  group('並び', () {
-    test('オーブの狭い順', () {
-      final orbs = listed().map((aspect) => aspect.orb).toList();
-      expect(orbs, orderedEquals(<double>[...orbs]..sort()));
+  group('並び（D-19）', () {
+    test('カテゴリ順に区切られる', () {
+      final priorities =
+          listed().map((aspect) => aspect.category.priority).toList();
+      expect(priorities, orderedEquals(<int>[...priorities]..sort()));
+    });
+
+    test('同じカテゴリの中はオーブの狭い順', () {
+      for (final category in AspectCategory.values) {
+        final orbs = listed()
+            .where((aspect) => aspect.category == category)
+            .map((aspect) => aspect.orb)
+            .toList();
+        expect(
+          orbs,
+          orderedEquals(<double>[...orbs]..sort()),
+          reason: category.id,
+        );
+      }
+    });
+
+    test('許容オーブの狭い種別が先頭を占めない', () {
+      // オーブだけで並べると 9 ハーモニック（許容 1.0°）が構造的に
+      // 上位へ来てしまう。カテゴリで区切ってそれを避けている。
+      final first = listed().first;
+      expect(first.category, AspectCategory.major);
     });
   });
 
