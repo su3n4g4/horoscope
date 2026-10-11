@@ -138,6 +138,16 @@ final aspectListFilterProvider = StateProvider<AspectFilter>(
 /// 一覧を選択中の感受点に関わるものだけへ絞るか。
 final aspectListSelectedOnlyProvider = StateProvider<bool>((ref) => false);
 
+/// 一覧を「円に表示中の感受点」だけへ絞るか。**既定で絞る。**
+///
+/// 円の感受点フィルタ（`pointDisplayFilterProvider`）は「どの点を読むか」の
+/// 表明でもあるので、円から外した点のアスペクトが一覧に並ぶと読み筋から
+/// 外れたものを数えることになる。切れば全件に戻せる（D-20）。
+///
+/// 絞るのは表示だけで、計算結果は減らない。見出しの「n / 全件」が
+/// 隠している件数を示す。
+final aspectListVisibleOnlyProvider = StateProvider<bool>((ref) => true);
+
 /// チャート上で選択中の感受点。null なら未選択。
 ///
 /// **表示制御にのみ使う。** 選択を変えても計算データは書き換わらない。
@@ -183,9 +193,9 @@ final visibleAspectsProvider = Provider<List<Aspect>>((ref) {
 
 /// 一覧に出すアスペクト。**カテゴリ順、その中でオーブの狭い順に並べる。**
 ///
-/// 円のフィルタ（`visibleAspectsProvider`）とは独立で、円に出していない
-/// 感受点のアスペクトも含む。一覧は情報量を優先する場所なので、
-/// 円の見やすさのために落とした点をここで落とす理由がない。
+/// 円のフィルタ（`visibleAspectsProvider`）とは独立。アスペクトの種別は
+/// 一覧側のフィルタで決まる一方、**感受点は既定で円の表示に揃える**
+/// （`aspectListVisibleOnlyProvider`、D-20）。切れば全件に戻る。
 ///
 /// オーブだけで並べると、許容オーブの狭い種別（9 ハーモニックは 1.0°）が
 /// 構造的に上位を占め、許容 8° のコンジャンクションが下へ沈む。
@@ -198,6 +208,20 @@ final listedAspectsProvider = Provider<List<Aspect>>((ref) {
   if (chart == null) return const <Aspect>[];
 
   var aspects = ref.watch(aspectListFilterProvider).apply(chart.aspects);
+
+  if (ref.watch(aspectListVisibleOnlyProvider)) {
+    final visibleIds = ref
+        .watch(visiblePointsProvider)
+        .map((point) => point.id)
+        .toSet();
+    aspects = aspects
+        .where(
+          (aspect) =>
+              visibleIds.contains(aspect.from.pointId) &&
+              visibleIds.contains(aspect.to.pointId),
+        )
+        .toList(growable: false);
+  }
 
   final selected = ref.watch(selectedChartPointProvider);
   if (selected != null && ref.watch(aspectListSelectedOnlyProvider)) {

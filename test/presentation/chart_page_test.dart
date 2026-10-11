@@ -196,5 +196,26 @@ void main() {
           (await container.read(natalChartProvider.future))!.aspects.length;
       expect(find.text('$listed / $total 件'), findsOneWidget);
     });
+
+    testWidgets('「円に表示中の天体だけ」を切ると件数が増える（D-20）', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+
+      final onlyVisible = container.read(listedAspectsProvider).length;
+      final visiblePoints = container.read(visiblePointsProvider);
+
+      await tester.tap(find.text('円に表示中の天体だけ'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(listedAspectsProvider).length,
+        greaterThan(onlyVisible),
+      );
+      // 一覧の絞り込みは円に影響しない。
+      expect(container.read(visiblePointsProvider), visiblePoints);
+    });
   });
 }

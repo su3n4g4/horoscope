@@ -4,9 +4,11 @@
 /// 既定にしている（D-10）が、一覧は「絞り込んでいない素の状態」から始める。
 /// 一覧でカテゴリを切り替えても、後ろの円の線は変わらない。
 ///
-/// 並びは **オーブの狭い順**。深い読みでは効いているアスペクトから見るので、
-/// 種別やサイン順よりタイトなものを上に出す。これは表示上の選択であって
-/// 占星術的な強さの断定ではない。
+/// 一方 **感受点は既定で円の表示に揃える**（D-20）。「円に表示中の天体だけ」を
+/// 切れば、円から外した点のアスペクトも並ぶ。
+///
+/// 並びは **カテゴリ順、その中でオーブの狭い順**（D-19）。これは表示上の
+/// 選択であって占星術的な強さの断定ではない。
 ///
 /// ここで隠すのは表示だけで、計算結果は減らない。
 library;
@@ -165,6 +167,16 @@ class _ScopeSwitches extends ConsumerWidget {
               ref.read(aspectListSelectedOnlyProvider.notifier).state = enabled;
             },
           ),
+        // 円から外した点のアスペクトを一覧から外す。既定は ON（D-20）。
+        // 円に出ていない点を一覧で数えてしまうのを避けるため。
+        SwitchListTile(
+          dense: true,
+          title: const Text('円に表示中の天体だけ'),
+          value: ref.watch(aspectListVisibleOnlyProvider),
+          onChanged: (enabled) {
+            ref.read(aspectListVisibleOnlyProvider.notifier).state = enabled;
+          },
+        ),
         SwitchListTile(
           dense: true,
           title: const Text('感受点どうしのアスペクト'),

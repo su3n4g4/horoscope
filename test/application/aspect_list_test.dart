@@ -14,11 +14,18 @@ import 'package:horoscope/domain/model/aspect_category.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/settings/aspect_filter.dart';
 import 'package:horoscope/domain/settings/display_settings.dart';
+import 'package:horoscope/domain/settings/point_display_filter.dart';
 
 import '../support/recorded_ephemeris_gateway.dart';
 import 'chart_providers_test.dart' show buildReferenceBirthData;
 
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
+
+/// 円に出ている感受点の ID。
+Set<String> _visibleIds(ProviderContainer container) => container
+    .read(visiblePointsProvider)
+    .map((point) => point.id)
+    .toSet();
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -63,22 +70,54 @@ void main() {
       );
     });
 
-    test('円に出していない感受点のアスペクトも含む', () {
-      final visibleIds = container
-          .read(visiblePointsProvider)
-          .map((point) => point.id)
-          .toSet();
-
-      // 既定の感受点フィルタは小惑星などを円から外している。
-      // 一覧は情報量を優先する場所なので、そこで落とす理由がない。
+    test('感受点は円の表示に揃っている（D-20）', () {
+      // 既定の感受点フィルタは小惑星などを円から外している。円から外した点の
+      // アスペクトが一覧に並ぶと、読み筋から外れたものを数えることになる。
+      expect(container.read(aspectListVisibleOnlyProvider), isTrue);
       expect(
-        listed().any(
+        listed().every(
           (aspect) =>
-              !visibleIds.contains(aspect.from.pointId) ||
-              !visibleIds.contains(aspect.to.pointId),
+              _visibleIds(container).contains(aspect.from.pointId) &&
+              _visibleIds(container).contains(aspect.to.pointId),
         ),
         isTrue,
       );
+    });
+  });
+
+  group('円に表示中の天体だけ（D-20）', () {
+    test('切ると円に出していない感受点のアスペクトも並ぶ', () {
+      final onlyVisible = listed();
+
+      container.read(aspectListVisibleOnlyProvider.notifier).state = false;
+      final all = listed();
+
+      expect(all.length, greaterThan(onlyVisible.length));
+      expect(
+        all.any(
+          (aspect) =>
+              !_visibleIds(container).contains(aspect.from.pointId) ||
+              !_visibleIds(container).contains(aspect.to.pointId),
+        ),
+        isTrue,
+      );
+    });
+
+    test('円の感受点フィルタを広げると一覧も増える', () {
+      final before = listed().length;
+
+      container.read(pointDisplayFilterProvider.notifier).state =
+          PointDisplayFilter.all();
+
+      expect(listed().length, greaterThan(before));
+    });
+
+    test('一覧の絞り込みを切っても円の表示は変わらない', () {
+      final before = container.read(visiblePointsProvider);
+
+      container.read(aspectListVisibleOnlyProvider.notifier).state = false;
+
+      expect(container.read(visiblePointsProvider), before);
     });
   });
 

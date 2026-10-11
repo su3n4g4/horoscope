@@ -11,7 +11,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | --- | --- |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
-| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-19` 全件回答済み**） |
+| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-20` 全件回答済み**） |
 | [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
@@ -43,6 +43,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | 独立系統との照合（JPL Horizons 等） | **未実施** | astro.com は Swiss Ephemeris 自体を使うため、**天体暦そのものの検証にはならない**。太陽・月・冥王星だけでも裏取りする価値がある。手順は [external-verification.md](external-verification.md) |
 | DST 曖昧時刻の警告表示 | **完了**（2026-10-11） | 入力画面とチャート画面の両方に出す。自動補正はせず、採ったオフセットを表示する |
 | 出生地の入力の負担 | **完了**（2026-10-11） | `D-11` を (a) 手入力から (b) オフライン一覧へ変更。GeoNames（CC BY 4.0）から 2,169 件・251KB を同梱し（日本は県庁所在地と人口 20 万以上の 138 件）、日本語・英語・読み仮名で引ける。一覧に無い地点は従来どおり手入力できる。データの作り直しは [tool/build_place_dataset.dart](../tool/build_place_dataset.dart) |
+| アスペクト一覧の対象天体 | **完了**（2026-10-11） | 一覧に円の非表示天体のアスペクトが混ざって読みづらかったので、既定を円の表示天体に揃えた（`D-20`）。「円に表示中の天体だけ」を切れば全件に戻る。アスペクト種別のフィルタは従来どおり円と別 |
 | `HoroscopeChart` にアスペクトを載せる | **完了**（2026-10-10） | `aspects` / `crossChartAspects` を保持し、`NatalChartCalculator` が組み立て後に計算して詰め直す。振り分け（同一チャート内とクロスチャート）は構築時に検証する |
 
 ---
