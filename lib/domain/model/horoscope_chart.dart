@@ -241,6 +241,20 @@ class HoroscopeChart {
   List<Aspect> aspectsInvolving(ChartPointRef ref) =>
       allAspects.where((aspect) => aspect.involves(ref)).toList(growable: false);
 
+  /// 同じ 2 点の間に成立したアスペクト。向きは問わない。
+  ///
+  /// **同一ペアに複数の種別が成立しうる**（120° は Trine でもあり
+  /// Trinovile でもある）。詳細表示でその重複をそのまま見せるために使う。
+  /// 主を選ぶのは `AspectOverlapResolver` の仕事で、ここでは選ばない。
+  List<Aspect> aspectsForPair(ChartPointRef a, ChartPointRef b) =>
+      allAspects
+          .where(
+            (aspect) =>
+                (aspect.from == a && aspect.to == b) ||
+                (aspect.from == b && aspect.to == a),
+          )
+          .toList(growable: false);
+
   static void _requireCusps(List<HouseCusp> cusps) {
     if (cusps.length != houseCount) {
       throw ArgumentError.value(

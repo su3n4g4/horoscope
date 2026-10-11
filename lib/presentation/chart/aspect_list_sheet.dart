@@ -20,6 +20,7 @@ import '../../domain/model/aspect.dart';
 import '../../domain/model/aspect_category.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
+import 'aspect_detail_sheet.dart';
 import 'point_labels.dart';
 
 Future<void> showAspectListSheet(BuildContext context) {
@@ -178,7 +179,7 @@ class _ScopeSwitches extends ConsumerWidget {
   }
 }
 
-/// 一覧の 1 行。タップで両端のうち起点を選び、円の強調と連動させる。
+/// 一覧の 1 行。タップで詳細を開く。
 class _AspectRow extends ConsumerWidget {
   const _AspectRow({required this.chart, required this.aspect});
 
@@ -204,9 +205,8 @@ class _AspectRow extends ConsumerWidget {
         '　分離角 ${aspect.actualSeparation.toStringAsFixed(2)}°',
         style: theme.textTheme.bodySmall,
       ),
-      onTap: () {
-        ref.read(selectedChartPointProvider.notifier).state = aspect.from;
-      },
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showAspectDetailSheet(context, aspect: aspect),
     );
   }
 }

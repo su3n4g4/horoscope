@@ -14,6 +14,7 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_point_ref.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
+import 'aspect_detail_sheet.dart';
 import 'point_labels.dart';
 
 class PointSummarySheet extends ConsumerWidget {
@@ -81,13 +82,18 @@ class PointSummarySheet extends ConsumerWidget {
                         ? null
                         : chart.pointById(counterpart.pointId);
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${other == null ? counterpart?.pointId ?? '?' : labelOfChartPoint(other)}'
-                        '　${labelOfAspectType(aspect.type)}'
-                        '　${Dms.fromDegrees(aspect.orb).toDegreeMinuteString()}',
-                        style: theme.textTheme.bodySmall,
+                    // タップで詳細へ。円から 2 タップで掘り下げられる。
+                    return InkWell(
+                      onTap: () =>
+                          showAspectDetailSheet(context, aspect: aspect),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          '${other == null ? counterpart?.pointId ?? '?' : labelOfChartPoint(other)}'
+                          '　${labelOfAspectType(aspect.type)}'
+                          '　${Dms.fromDegrees(aspect.orb).toDegreeMinuteString()}',
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ),
                     );
                   },

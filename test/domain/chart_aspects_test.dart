@@ -33,6 +33,12 @@ BirthData buildReferenceBirthData() => BirthData(
       longitude: 140.88333333333333,
     );
 
+/// 向きを問わないペアの識別子。同一ペアの重複を数えるために使う。
+String _pairKey(Aspect aspect) {
+  final ids = <String>[aspect.from.pointId, aspect.to.pointId]..sort();
+  return ids.join('|');
+}
+
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
 
@@ -267,6 +273,91 @@ void main() {
           AspectFilter.defaults().apply(chart.aspects).length,
         ),
       );
+    });
+  });
+
+  group('ペア単位の取り出し（詳細表示が使う）', () {
+    test('向きを入れ替えても同じものが返る', () async {
+      final chart = await calculator.calculate(birthData: birthData);
+      final aspect = chart.aspects.first;
+
+      final forward = chart.aspectsForPair(aspect.from, aspect.to);
+      final reversed = chart.aspectsForPair(aspect.to, aspect.from);
+
+      expect(forward, contains(aspect));
+      expect(reversed, forward);
+    });
+
+    test('同一ペアに複数成立していれば全件返る', () async {
+      final chart = await calculator.calculate(birthData: birthData);
+      final sun = chart.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      final moon = chart.planetOf(EphemerisBody.moon)!.refIn(ChartType.natal);
+
+      // 120° は Trine でもあり Trinovile でもある。重複を確実に作るため、
+      // 両方の理論角度（どちらも定義値）で 2 件を組み立てて差し替える。
+      // 天体位置の実測値には触っていない。
+      expect(AspectType.trinovile.exactAngle, AspectType.trine.exactAngle);
+      final overlapping = <Aspect>[
+        for (final type in <AspectType>[
+          AspectType.trine,
+          AspectType.trinovile,
+        ])
+          Aspect(
+            from: sun,
+            to: moon,
+            type: type,
+            actualSeparation: type.exactAngle,
+          ),
+      ];
+
+      final replaced = chart.withAspects(aspects: overlapping);
+
+      expect(replaced.aspectsForPair(sun, moon), hasLength(2));
+      expect(
+        replaced.aspectsForPair(moon, sun).map((aspect) => aspect.type),
+        containsAll(<AspectType>[AspectType.trine, AspectType.trinovile]),
+      );
+    });
+
+    test('同一ペアの重複は実チャートでも取りこぼさない', () async {
+      final chart = await calculator.calculate(birthData: birthData);
+
+      // 計算結果に実際に含まれている重複を、期待値を書かずに数えて照合する。
+      // 重複が無い日なら何も検査しない（上のテストが重複側を押さえている）。
+      final counts = <String, int>{};
+      for (final aspect in chart.aspects) {
+        final key = _pairKey(aspect);
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+
+      for (final entry in counts.entries) {
+        final sample = chart.aspects.firstWhere(
+          (aspect) => _pairKey(aspect) == entry.key,
+        );
+        expect(
+          chart.aspectsForPair(sample.from, sample.to),
+          hasLength(entry.value),
+          reason: entry.key,
+        );
+      }
+    });
+
+    test('アスペクトの無いペアでは空', () async {
+      final chart = await calculator.calculate(birthData: birthData);
+      final sun = chart.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+
+      // 太陽と、太陽にアスペクトを持たない点の組を探す。
+      final related = chart
+          .aspectsInvolving(sun)
+          .map((aspect) => aspect.counterpartOf(sun)!.pointId)
+          .toSet();
+      final unrelated = chart.points
+          .map((point) => point.refIn(ChartType.natal))
+          .where((ref) => ref != sun && !related.contains(ref.pointId));
+
+      for (final ref in unrelated) {
+        expect(chart.aspectsForPair(sun, ref), isEmpty, reason: ref.pointId);
+      }
     });
   });
 
