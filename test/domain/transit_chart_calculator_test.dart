@@ -24,6 +24,7 @@ import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/model/horoscope_chart.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_gateway.dart';
 import 'package:horoscope/domain/settings/house_system.dart';
+import 'package:horoscope/domain/settings/orb_profile.dart';
 
 import '../support/recorded_ephemeris_gateway.dart';
 import 'natal_chart_calculator_test.dart' show buildReferenceBirthData;
@@ -186,6 +187,103 @@ void main() {
           targetUtc: targetUtc,
         ),
         throwsA(isA<Object>()),
+      );
+    });
+
+    test('ネイタルを渡すとクロスチャートアスペクトが載る', () async {
+      final natal = await NatalChartCalculator(gateway: gateway).calculate(
+        birthData: birthData,
+      );
+      final transit = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+        natalChart: natal,
+      );
+
+      expect(transit.crossChartAspects, isNotEmpty);
+      // 同一チャート内のぶんは混ざらない。
+      expect(
+        transit.aspects.every((aspect) => !aspect.isCrossChart),
+        isTrue,
+      );
+      // from がネイタル、to がトランジット。チャート上の内外と同じ向き。
+      expect(
+        transit.crossChartAspects.every(
+          (aspect) =>
+              aspect.isCrossChart &&
+              aspect.from.chartType == ChartType.natal &&
+              aspect.to.chartType == ChartType.transit,
+        ),
+        isTrue,
+      );
+    });
+
+    test('ネイタルを渡さなければクロスチャートは空', () async {
+      final transit = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+      );
+
+      expect(transit.crossChartAspects, isEmpty);
+      expect(transit.aspects, isNotEmpty);
+    });
+
+    test('クロスチャートアスペクトの分離角が両チャートの黄経と整合する', () async {
+      final natal = await NatalChartCalculator(gateway: gateway).calculate(
+        birthData: birthData,
+      );
+      final transit = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+        natalChart: natal,
+      );
+
+      for (final aspect in transit.crossChartAspects) {
+        final from = natal.pointById(aspect.from.pointId)!;
+        final to = transit.pointById(aspect.to.pointId)!;
+        expect(
+          aspect.actualSeparation,
+          closeTo(separationDegrees(from.longitude, to.longitude), 1e-9),
+          reason: '${aspect.from.pointId} → ${aspect.to.pointId}',
+        );
+        // オーブ境界は含む（`<=`）。
+        expect(
+          aspect.orb,
+          lessThanOrEqualTo(OrbProfile.transitDefaults().orbFor(aspect.type)),
+          reason: aspect.type.id,
+        );
+      }
+    });
+
+    test('トランジットチャートを natalChart として渡すと例外', () async {
+      final transit = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+      );
+
+      expect(
+        () => calculator.calculate(
+          birthData: birthData,
+          targetUtc: targetUtc,
+          natalChart: transit,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('別人のネイタルを渡すと例外', () async {
+      final natal = await NatalChartCalculator(gateway: gateway).calculate(
+        birthData: birthData,
+      );
+
+      // 重ねたアスペクトが何の情報なのか分からなくなるので通さない。
+      expect(
+        () => calculator.calculate(
+          birthData: birthData.copyWith(id: 'other', name: '別の人'),
+          targetUtc: targetUtc,
+          natalChart: natal,
+        ),
+        throwsA(isA<ArgumentError>()),
       );
     });
 
