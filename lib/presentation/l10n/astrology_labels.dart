@@ -11,6 +11,7 @@ import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/lunar_node_direction.dart';
 import '../../domain/model/zodiac_sign.dart';
+import '../../domain/settings/date_step.dart';
 import '../../domain/settings/house_system.dart';
 import '../../domain/settings/lilith_type.dart';
 import '../../domain/settings/lunar_node_type.dart';
@@ -192,3 +193,14 @@ const Map<LunarNodeDirection, String> lunarNodeDirectionLabelsJa = {
 
 String labelOfLunarNodeDirection(LunarNodeDirection direction) =>
     lunarNodeDirectionLabelsJa[direction] ?? direction.id;
+
+/// 日付移動の単位の日本語表示名。
+const Map<DateStep, String> dateStepLabelsJa = {
+  DateStep.hour: '1時間',
+  DateStep.day: '1日',
+  DateStep.week: '1週間',
+  DateStep.month: '1か月',
+  DateStep.year: '1年',
+};
+
+String labelOfDateStep(DateStep step) => dateStepLabelsJa[step] ?? step.id;

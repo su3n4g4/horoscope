@@ -18,6 +18,7 @@ import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
+import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
 
@@ -60,10 +61,17 @@ BirthData buildAmbiguousBirthData() => BirthData(
       longitude: -74.0,
     );
 
+/// テスト中の「現在日時」。日付が変わっても結果が動かないように固定する。
+///
+/// 2026-10-14T00:30Z は JST では同日 09:30。
+final DateTime fixedNow = DateTime.utc(2026, 10, 14, 0, 30);
+
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
 
   /// チャート画面を 1 枚立てる。[birthData] が null なら未設定の状態。
+  ///
+  /// 時計は固定する。「現在へ戻る」の検証には現在日時が動かないことが要る。
   Future<ProviderContainer> pumpChartPage(
     WidgetTester tester, {
     BirthData? birthData,
@@ -71,6 +79,7 @@ void main() {
     final container = ProviderContainer(
       overrides: <Override>[
         ephemerisGatewayProvider.overrideWithValue(buildGateway()),
+        clockProvider.overrideWithValue(() => fixedNow),
       ],
     );
     addTearDown(container.dispose);
@@ -177,6 +186,16 @@ void main() {
       );
     });
 
+    testWidgets('対象日時を基準地点のローカル時刻で出す', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      // 00:30Z は Asia/Tokyo では同日 09:30。端末 TZ では換算しない。
+      expect(find.text('2026年10月14日 09:30 JST'), findsOneWidget);
+    });
+
     testWidgets('トランジットの天体を選ぶと外側のチャートの要約が出る', (tester) async {
       final container =
           await pumpChartPage(tester, birthData: buildBirthData());
@@ -191,6 +210,84 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('関連アスペクト'), findsWidgets);
+    });
+  });
+
+  group('対象日時の操作', () {
+    /// トランジット表示にしてから操作する。
+    Future<ProviderContainer> pumpTransit(WidgetTester tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('次へ・前へで移動単位 1 つぶん動く', (tester) async {
+      final container = await pumpTransit(tester);
+
+      await tester.tap(find.byTooltip('1日次へ'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(targetDateTimeProvider),
+        fixedNow.add(const Duration(days: 1)),
+      );
+
+      await tester.tap(find.byTooltip('1日前へ'));
+      await tester.pumpAndSettle();
+      expect(container.read(targetDateTimeProvider), fixedNow);
+    });
+
+    testWidgets('移動単位を変えると移動幅とボタンの説明が変わる', (tester) async {
+      final container = await pumpTransit(tester);
+
+      await tester.tap(find.text('1日'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1時間').last);
+      await tester.pumpAndSettle();
+
+      expect(container.read(dateStepProvider), DateStep.hour);
+      // 単位を変えただけでは対象日時は動かない。
+      expect(container.read(targetDateTimeProvider), fixedNow);
+
+      await tester.tap(find.byTooltip('1時間次へ'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(targetDateTimeProvider),
+        fixedNow.add(const Duration(hours: 1)),
+      );
+    });
+
+    testWidgets('現在へ戻せる', (tester) async {
+      final container = await pumpTransit(tester);
+
+      await tester.tap(find.byTooltip('1日次へ'));
+      await tester.pumpAndSettle();
+      expect(container.read(targetDateTimeProvider), isNot(fixedNow));
+
+      await tester.tap(find.text('現在へ'));
+      await tester.pumpAndSettle();
+      expect(container.read(targetDateTimeProvider), fixedNow);
+    });
+
+    testWidgets('日付を動かすとトランジットだけ作り直され、ネイタルは残る', (tester) async {
+      final container = await pumpTransit(tester);
+      final natalBefore = await container.read(natalChartProvider.future);
+      final transitBefore = await container.read(transitChartProvider.future);
+
+      await tester.tap(find.byTooltip('1日次へ'));
+      await tester.pumpAndSettle();
+
+      final transitAfter = await container.read(transitChartProvider.future);
+      expect(transitAfter!.targetDateTime, isNot(transitBefore!.targetDateTime));
+      expect(await container.read(natalChartProvider.future), same(natalBefore));
+    });
+
+    testWidgets('ネイタル表示では日付操作を出さない', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      expect(find.text('現在へ'), findsNothing);
+      expect(find.byTooltip('1日次へ'), findsNothing);
     });
   });
 

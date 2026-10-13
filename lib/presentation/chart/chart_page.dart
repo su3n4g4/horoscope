@@ -119,7 +119,7 @@ class _ChartBody extends ConsumerWidget {
 
     return Column(
       children: <Widget>[
-        if (isTransit) const TransitHeader(),
+        if (isTransit) const TransitDateBar(),
         if (isTransit && transitAsync.hasError)
           TransitErrorNotice(error: transitAsync.error!),
         Expanded(
