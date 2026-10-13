@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
+import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
@@ -119,7 +120,7 @@ void main() {
   });
 
   group('チャート種別の切替', () {
-    testWidgets('トランジットを選ぶと未実装の案内が出る', (tester) async {
+    testWidgets('トランジットを選ぶと二重円になる', (tester) async {
       final container =
           await pumpChartPage(tester, birthData: buildBirthData());
 
@@ -127,7 +128,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(selectedChartTypeProvider), ChartType.transit);
-      expect(find.textContaining('Phase 5・6 で実装します'), findsOneWidget);
+      // 対象日時を基準地点のローカル時刻で出す（端末 TZ ではない）。
+      expect(find.textContaining('JST'), findsOneWidget);
+
+      final transit = await container.read(transitChartProvider.future);
+      expect(transit, isNotNull);
+      expect(transit!.chartType, ChartType.transit);
+      expect(container.read(visibleTransitPointsProvider), isNotEmpty);
+      expect(find.textContaining('実装します'), findsNothing);
+    });
+
+    testWidgets('プログレスはまだ未実装の案内', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('プログレス'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('実装します'), findsOneWidget);
+    });
+
+    testWidgets('トランジットへ切り替えてもネイタルは計算し直さない', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final before = await container.read(natalChartProvider.future);
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      expect(await container.read(natalChartProvider.future), same(before));
+    });
+
+    testWidgets('二重円ではクロスチャートアスペクトを線にする', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      // 円に引く線はクロスチャートぶん。ネイタルどうしの線は出さない。
+      expect(container.read(visibleCrossChartAspectsProvider), isNotEmpty);
+      expect(
+        container.read(visibleCrossChartAspectsProvider).every(
+              (aspect) =>
+                  aspect.from.chartType == ChartType.natal &&
+                  aspect.to.chartType == ChartType.transit,
+            ),
+        isTrue,
+      );
+    });
+
+    testWidgets('トランジットの天体を選ぶと外側のチャートの要約が出る', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      final transit = await container.read(transitChartProvider.future);
+      final sun = transit!.planetOf(EphemerisBody.sun)!;
+      container.read(selectedChartPointProvider.notifier).state =
+          sun.refIn(ChartType.transit);
+      await tester.pumpAndSettle();
+
+      expect(find.text('関連アスペクト'), findsWidgets);
     });
   });
 

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_point_ref.dart';
@@ -32,7 +33,7 @@ class PointSummarySheet extends ConsumerWidget {
     final point = chart.pointById(selected.pointId);
     if (point == null) return const SizedBox.shrink();
 
-    final aspects = ref.watch(selectedPointAspectsProvider);
+    final aspects = ref.watch(selectedPointRelatedAspectsProvider);
     final theme = Theme.of(context);
 
     return Material(

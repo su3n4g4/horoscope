@@ -38,11 +38,22 @@ Offset pointOnCircle(Offset center, double radius, double angle) {
 /// 円の各層の半径。外側から内側へ。
 ///
 /// 比率は素案。見た目を確かめてから調整する前提の値。
+///
+/// 二重円（[WheelLayout.biWheel]）では天体の環が 2 本になるので、内側の環を
+/// 中心寄りへ下げ、ハウス環とアスペクト円もそのぶん縮める。
+/// **外側の環が後から来たチャート**（トランジット）で、内側が土台
+/// （ネイタル）。チャート上の内外がデータ上の `from` / `to` と一致する。
 class WheelLayout {
-  const WheelLayout(this.radius);
+  const WheelLayout(this.radius) : isBiWheel = false;
+
+  /// 二重円の配分。
+  const WheelLayout.biWheel(this.radius) : isBiWheel = true;
 
   /// 円全体の半径（px）。
   final double radius;
+
+  /// 天体の環が 2 本あるか。
+  final bool isBiWheel;
 
   /// サイン環の外縁。
   double get signOuter => radius;
@@ -53,34 +64,48 @@ class WheelLayout {
   /// サイン記号を置く半径。
   double get signGlyph => radius * 0.93;
 
-  /// 天体記号を置く半径。
-  double get planetGlyph => radius * 0.74;
+  /// 天体記号を置く半径（二重円では内側の環）。
+  double get planetGlyph => radius * (isBiWheel ? 0.64 : 0.74);
 
   /// 天体から黄経目盛りへ引く線の外側の端。
-  double get planetTickOuter => radius * 0.86;
+  double get planetTickOuter => radius * (isBiWheel ? 0.72 : 0.86);
 
   /// 天体から黄経目盛りへ引く線の内側の端。
-  double get planetTickInner => radius * 0.82;
+  double get planetTickInner => radius * (isBiWheel ? 0.69 : 0.82);
 
-  /// ハウス環の外縁（= サイン環の内縁）。
-  double get houseOuter => radius * 0.86;
+  /// 二重円の外側の環に天体記号を置く半径。
+  double get outerPlanetGlyph => radius * 0.79;
+
+  /// 外側の環の目盛り（外端）。サイン環の内縁から内へ引く。
+  double get outerPlanetTickOuter => radius * 0.86;
+
+  /// 外側の環の目盛り（内端）。
+  double get outerPlanetTickInner => radius * 0.83;
+
+  /// 2 つの環を隔てる円。二重円のときだけ描く。
+  double get ringSeparator => radius * 0.72;
+
+  /// ハウス環の外縁（単円ではサイン環の内縁）。
+  double get houseOuter => radius * (isBiWheel ? 0.72 : 0.86);
 
   /// ハウス環の内縁。アスペクト線はこの内側に描く。
-  double get houseInner => radius * 0.58;
+  double get houseInner => radius * (isBiWheel ? 0.48 : 0.58);
 
   /// ハウス番号を置く半径。
-  double get houseNumber => radius * 0.62;
+  double get houseNumber => radius * (isBiWheel ? 0.52 : 0.62);
 
   /// アスペクト線を引く円の半径。
-  double get aspectCircle => radius * 0.56;
+  double get aspectCircle => radius * (isBiWheel ? 0.46 : 0.56);
 
   /// 天体記号が重ならないために要する最小の角度差（度）。
   ///
   /// 記号の幅を円弧の長さに見立てて求める。半径が小さいほど
-  /// 必要な角度差は大きくなる。
-  double minimumGlyphSeparationDegrees(double glyphWidth) {
-    if (planetGlyph <= 0) return 0.0;
-    final radians = glyphWidth / planetGlyph;
+  /// 必要な角度差は大きくなるので、二重円の外側の環では
+  /// [atRadius] にその環の半径を渡す。
+  double minimumGlyphSeparationDegrees(double glyphWidth, {double? atRadius}) {
+    final glyphCircle = atRadius ?? planetGlyph;
+    if (glyphCircle <= 0) return 0.0;
+    final radians = glyphWidth / glyphCircle;
     return radians * 180.0 / math.pi;
   }
 }

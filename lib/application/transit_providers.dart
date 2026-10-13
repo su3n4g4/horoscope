@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/calculation/transit_chart_calculator.dart';
 import '../domain/model/aspect.dart';
+import '../domain/model/chart_point.dart';
 import '../domain/model/chart_type.dart';
 import '../domain/model/horoscope_chart.dart';
 import '../domain/settings/date_step.dart';
@@ -113,4 +114,64 @@ final transitChartProvider = FutureProvider<HoroscopeChart?>((ref) async {
 final crossChartAspectsProvider = Provider<List<Aspect>>((ref) {
   final transit = ref.watch(transitChartProvider).valueOrNull;
   return transit?.crossChartAspects ?? const <Aspect>[];
+});
+
+// --------------------------------------------------------------------------
+// 導出ビュー。表示フィルタを掛けた結果で、計算結果は減らない。
+// --------------------------------------------------------------------------
+
+/// 外側の環に描くトランジットの感受点。
+///
+/// 感受点フィルタはネイタルと共用する。円に出す点の好みは
+/// チャート種別で変わらないので、別の設定を増やさない。
+final visibleTransitPointsProvider = Provider<List<ChartPoint>>((ref) {
+  final chart = ref.watch(transitChartProvider).valueOrNull;
+  if (chart == null) return const <ChartPoint>[];
+  return ref.watch(pointDisplayFilterProvider).apply(chart.points);
+});
+
+/// 選択中の点に関係するアスペクト。同一チャート内とクロスチャートの両方。
+///
+/// **クロスチャートを足さないと「関連アスペクトなし」と嘘になる。**
+/// 二重円でトランジットの天体を選んだとき、その点が関わる線は
+/// すべてクロスチャート側にある。
+///
+/// `involves` はチャート種別まで見て一致を判定するので、ネイタルの太陽と
+/// トランジットの太陽は別の点として扱われる。
+final selectedPointRelatedAspectsProvider = Provider<List<Aspect>>((ref) {
+  final selected = ref.watch(selectedChartPointProvider);
+  if (selected == null) return const <Aspect>[];
+
+  return <Aspect>[
+    ...ref.watch(selectedPointAspectsProvider),
+    ...ref
+        .watch(visibleCrossChartAspectsProvider)
+        .where((aspect) => aspect.involves(selected)),
+  ];
+});
+
+/// 円に線を引くクロスチャートアスペクト。
+///
+/// 種別のフィルタは円の線のもの（`aspectFilterProvider`、既定はメジャー）を
+/// 使う。さらに、どちらかの端が円に出ていないものは落とす。
+final visibleCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
+  final aspects = ref.watch(crossChartAspectsProvider);
+  if (aspects.isEmpty) return const <Aspect>[];
+
+  final natalIds = ref
+      .watch(visiblePointsProvider)
+      .map((point) => point.id)
+      .toSet();
+  final transitIds =
+      ref.watch(visibleTransitPointsProvider).map((point) => point.id).toSet();
+
+  return ref
+      .watch(aspectFilterProvider)
+      .apply(aspects)
+      .where(
+        (aspect) =>
+            natalIds.contains(aspect.from.pointId) &&
+            transitIds.contains(aspect.to.pointId),
+      )
+      .toList(growable: false);
 });

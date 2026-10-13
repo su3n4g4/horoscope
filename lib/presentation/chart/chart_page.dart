@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/transit_providers.dart';
+import '../../domain/model/aspect.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
@@ -18,6 +20,7 @@ import 'aspect_list_sheet.dart';
 import 'display_filter_sheet.dart';
 import 'horoscope_wheel_painter.dart';
 import 'point_summary_sheet.dart';
+import 'transit_controls.dart';
 
 class ChartPage extends ConsumerWidget {
   const ChartPage({super.key});
@@ -93,17 +96,32 @@ class _ChartBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final chartType = ref.watch(selectedChartTypeProvider);
-    if (chartType != ChartType.natal) {
+    if (chartType == ChartType.progressed) {
       return _NotYetBody(chartType: chartType);
     }
 
+    // トランジットではネイタルを内側、対象日時のトランジットを外側に重ねる。
+    // 外側が未計算のうちは単円のまま出す（ネイタルは既に手元にある）。
+    final isTransit = chartType == ChartType.transit;
+    final transitAsync = isTransit
+        ? ref.watch(transitChartProvider)
+        : const AsyncValue<HoroscopeChart?>.data(null);
+    final outerChart = transitAsync.valueOrNull;
+
     final points = ref.watch(visiblePointsProvider);
     final aspects = ref.watch(visibleAspectsProvider);
+    final outerPoints =
+        isTransit ? ref.watch(visibleTransitPointsProvider) : null;
+    final crossChartAspects =
+        isTransit ? ref.watch(visibleCrossChartAspectsProvider) : null;
     final selected = ref.watch(selectedChartPointProvider);
     final palette = WheelPalette.of(Theme.of(context));
 
     return Column(
       children: <Widget>[
+        if (isTransit) const TransitHeader(),
+        if (isTransit && transitAsync.hasError)
+          TransitErrorNotice(error: transitAsync.error!),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -112,6 +130,9 @@ class _ChartBody extends ConsumerWidget {
                 chart: chart,
                 visiblePoints: points,
                 visibleAspects: aspects,
+                outerChart: outerChart,
+                outerVisiblePoints: outerPoints ?? const <ChartPoint>[],
+                crossChartAspects: crossChartAspects ?? const <Aspect>[],
                 palette: palette,
                 textDirection: Directionality.of(context),
                 selected: selected,
@@ -122,8 +143,9 @@ class _ChartBody extends ConsumerWidget {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) {
                   final hit = _hitTest(placements, details.localPosition);
+                  // どちらの環の点かまで含めて選択する。
                   ref.read(selectedChartPointProvider.notifier).state =
-                      hit?.refIn(ChartType.natal);
+                      hit?.ref;
                 },
                 child: CustomPaint(
                   size: Size(constraints.maxWidth, constraints.maxHeight),
@@ -133,14 +155,20 @@ class _ChartBody extends ConsumerWidget {
             },
           ),
         ),
-        if (selected != null) PointSummarySheet(chart: chart, selected: selected),
+        if (selected != null)
+          PointSummarySheet(
+            chart: selected.chartType == ChartType.transit && outerChart != null
+                ? outerChart
+                : chart,
+            selected: selected,
+          ),
         const _ChartActions(),
       ],
     );
   }
 
   /// タップ位置に最も近い感受点。どれにも当たらなければ null（= 選択解除）。
-  ChartPoint? _hitTest(List<PlacedPoint> placements, Offset position) {
+  PlacedPoint? _hitTest(List<PlacedPoint> placements, Offset position) {
     PlacedPoint? best;
     var bestDistance = double.infinity;
 
@@ -153,7 +181,7 @@ class _ChartBody extends ConsumerWidget {
       }
     }
 
-    return best?.point;
+    return best;
   }
 }
 
