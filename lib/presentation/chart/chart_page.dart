@@ -81,7 +81,13 @@ class _ChartTypeSelector extends ConsumerWidget {
         selected: <ChartType>{selected},
         showSelectedIcon: false,
         onSelectionChanged: (next) {
+          if (next.first == selected) return;
           ref.read(selectedChartTypeProvider.notifier).state = next.first;
+          // **選択は種別ごとの参照なので持ち越せない。** トランジットの
+          // 太陽を選んだままネイタルへ切り替えると、参照は transit の
+          // ままなのに円にはネイタルの太陽しか無い、という食い違いになる。
+          // 表示状態だけを捨てるので計算結果には影響しない。
+          ref.read(selectedChartPointProvider.notifier).state = null;
         },
       ),
     );

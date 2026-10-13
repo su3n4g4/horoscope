@@ -213,6 +213,65 @@ void main() {
     });
   });
 
+  group('種別をまたぐ選択状態', () {
+    testWidgets('種別を切り替えると選択が解除される', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final chart = await container.read(natalChartProvider.future);
+      container.read(selectedChartPointProvider.notifier).state =
+          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('選択を解除'), findsOneWidget);
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      // 参照は種別ごとなので持ち越せない。
+      expect(container.read(selectedChartPointProvider), isNull);
+      // 計算結果は捨てない。
+      expect((await container.read(natalChartProvider.future))!.points,
+          isNotEmpty);
+    });
+
+    testWidgets('種別の食い違う選択では要約を出さない', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final chart = await container.read(natalChartProvider.future);
+
+      // ネイタル表示のままトランジットの参照を差し込む（異常系）。
+      container.read(selectedChartPointProvider.notifier).state =
+          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.transit);
+      await tester.pumpAndSettle();
+
+      // ネイタルの度数をトランジットの選択として出さない。
+      expect(find.byTooltip('選択を解除'), findsNothing);
+    });
+
+    testWidgets('ネイタル表示ではクロスチャートを関連アスペクトに混ぜない', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      // 一度トランジットを計算してから戻る。
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+      expect(container.read(visibleCrossChartAspectsProvider), isNotEmpty);
+
+      await tester.tap(find.text('ネイタル'));
+      await tester.pumpAndSettle();
+
+      final chart = await container.read(natalChartProvider.future);
+      container.read(selectedChartPointProvider.notifier).state =
+          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      await tester.pumpAndSettle();
+
+      // 円に線が無いものを一覧に出さない。
+      expect(
+        container.read(selectedPointRelatedAspectsProvider),
+        container.read(selectedPointAspectsProvider),
+      );
+    });
+  });
+
   group('対象日時の操作', () {
     /// トランジット表示にしてから操作する。
     Future<ProviderContainer> pumpTransit(WidgetTester tester) async {

@@ -30,6 +30,11 @@ class PointSummarySheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // **参照の種別とチャートの種別が一致しないときは何も出さない。**
+    // 同じ ID の点が両方のチャートにあるので、黙って引くと
+    // 「トランジットの太陽を選んだのにネイタルの度数が出る」ことになる。
+    if (selected.chartType != chart.chartType) return const SizedBox.shrink();
+
     final point = chart.pointById(selected.pointId);
     if (point == null) return const SizedBox.shrink();
 

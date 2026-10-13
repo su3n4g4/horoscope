@@ -142,6 +142,13 @@ final selectedPointRelatedAspectsProvider = Provider<List<Aspect>>((ref) {
   final selected = ref.watch(selectedChartPointProvider);
   if (selected == null) return const <Aspect>[];
 
+  // **二重円を見ていないときは足さない。** トランジットを一度計算すると
+  // 結果は残るので、ネイタル表示でも混ぜると「円に線が無いのに一覧に
+  // 出ている」状態になる。計算結果は捨てていない（表示の範囲だけの話）。
+  if (ref.watch(selectedChartTypeProvider) != ChartType.transit) {
+    return ref.watch(selectedPointAspectsProvider);
+  }
+
   return <Aspect>[
     ...ref.watch(selectedPointAspectsProvider),
     ...ref
