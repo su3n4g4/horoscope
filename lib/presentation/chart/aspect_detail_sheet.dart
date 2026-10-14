@@ -11,10 +11,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_point_ref.dart';
+import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import 'point_labels.dart';
@@ -43,14 +45,35 @@ class AspectDetailSheet extends ConsumerWidget {
 
     final theme = Theme.of(context);
     final settings = ref.watch(calculationSettingsProvider);
-    final allowedOrb = settings.orbProfiles
-        .forChart(aspect.from.chartType)
-        .orbFor(aspect.type);
+
+    // **クロスチャートのオーブは外側のチャートのプロファイルで判定している**
+    // （`TransitChartCalculator` が Transit のオーブを渡す）。
+    // `from` 側（ネイタル）のプロファイルを引くと、設定を変えたときに
+    // 表示だけが食い違う。
+    final orbProfileType =
+        aspect.isCrossChart ? aspect.to.chartType : aspect.from.chartType;
+    final allowedOrb =
+        settings.orbProfiles.forChart(orbProfileType).orbFor(aspect.type);
+
+    // 点はそれぞれ自分のチャートから引く。同じ ID の点が両方にあるので、
+    // ネイタルから引くと別の瞬間の位置を出してしまう。
+    final transit = ref.watch(transitChartProvider).valueOrNull;
+    HoroscopeChart? chartOf(ChartPointRef target) => switch (target.chartType) {
+          ChartType.natal => chart,
+          ChartType.transit => transit,
+          ChartType.progressed => null,
+        };
 
     // 同じペアに同時に成立した他の種別（120° は Trine でもあり
     // Trinovile でもある）。主を選ばずそのまま並べる。
-    final samePair = chart
-        .aspectsForPair(aspect.from, aspect.to)
+    final samePair = (aspect.isCrossChart
+            ? (transit?.crossChartAspects ?? const <Aspect>[])
+                .where(
+                  (other) =>
+                      other.from == aspect.from && other.to == aspect.to,
+                )
+                .toList(growable: false)
+            : chart.aspectsForPair(aspect.from, aspect.to))
         .where((other) => other.type != aspect.type)
         .toList(growable: false);
 
@@ -64,9 +87,9 @@ class AspectDetailSheet extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: <Widget>[
             Text(
-              '${_labelOf(chart, aspect.from)}'
+              '${_labelOf(chartOf(aspect.from), aspect.from)}'
               '　${labelOfAspectType(aspect.type)}　'
-              '${_labelOf(chart, aspect.to)}',
+              '${_labelOf(chartOf(aspect.to), aspect.to)}',
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -92,8 +115,8 @@ class AspectDetailSheet extends ConsumerWidget {
 
             const Divider(height: 24),
             _Section('両端の位置'),
-            _PointTile(chart: chart, pointRef: aspect.from),
-            _PointTile(chart: chart, pointRef: aspect.to),
+            _PointTile(chart: chartOf(aspect.from), pointRef: aspect.from),
+            _PointTile(chart: chartOf(aspect.to), pointRef: aspect.to),
 
             if (samePair.isNotEmpty) ...<Widget>[
               const Divider(height: 24),
@@ -127,6 +150,14 @@ class AspectDetailSheet extends ConsumerWidget {
                 for (final target in <ChartPointRef>[aspect.from, aspect.to])
                   OutlinedButton(
                     onPressed: () {
+                      // **その点が載っているチャートへ切り替える。**
+                      // トランジットの点をネイタル表示で選んでも、円には
+                      // その点が無いので強調されない。
+                      if (ref.read(selectedChartTypeProvider) !=
+                          target.chartType) {
+                        ref.read(selectedChartTypeProvider.notifier).state =
+                            target.chartType;
+                      }
                       ref.read(selectedChartPointProvider.notifier).state =
                           target;
                       // 詳細だけ閉じると一覧が残って円が見えない。
@@ -135,7 +166,7 @@ class AspectDetailSheet extends ConsumerWidget {
                         (route) => route.isFirst,
                       );
                     },
-                    child: Text('${_labelOf(chart, target)}を円で見る'),
+                    child: Text('${_labelOf(chartOf(target), target)}を円で見る'),
                   ),
               ],
             ),
@@ -145,8 +176,8 @@ class AspectDetailSheet extends ConsumerWidget {
     );
   }
 
-  String _labelOf(HoroscopeChart chart, ChartPointRef target) {
-    final point = chart.pointById(target.pointId);
+  String _labelOf(HoroscopeChart? chart, ChartPointRef target) {
+    final point = chart?.pointById(target.pointId);
     return point == null ? target.pointId : labelOfChartPoint(point);
   }
 }
@@ -154,12 +185,12 @@ class AspectDetailSheet extends ConsumerWidget {
 class _PointTile extends StatelessWidget {
   const _PointTile({required this.chart, required this.pointRef});
 
-  final HoroscopeChart chart;
+  final HoroscopeChart? chart;
   final ChartPointRef pointRef;
 
   @override
   Widget build(BuildContext context) {
-    final point = chart.pointById(pointRef.pointId);
+    final point = chart?.pointById(pointRef.pointId);
     if (point == null) {
       return _Row('—', pointRef.pointId);
     }

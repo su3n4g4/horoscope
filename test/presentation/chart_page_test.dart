@@ -209,7 +209,11 @@ void main() {
           sun.refIn(ChartType.transit);
       await tester.pumpAndSettle();
 
-      expect(find.text('関連アスペクト'), findsWidgets);
+      // 相手はネイタル側なので、見出しもそう書く。
+      // 「関連アスペクト」（ネイタル内）はトランジットの点には出さない。
+      expect(find.textContaining('ネイタルとのアスペクト'), findsOneWidget);
+      expect(find.text('関連アスペクト'), findsNothing);
+      expect(find.text('関連アスペクトなし'), findsNothing);
     });
   });
 
@@ -247,28 +251,86 @@ void main() {
       expect(find.byTooltip('選択を解除'), findsNothing);
     });
 
-    testWidgets('ネイタル表示ではクロスチャートを関連アスペクトに混ぜない', (tester) async {
+    testWidgets('同一チャートの関連アスペクトにクロスチャートを混ぜない', (tester) async {
       final container =
           await pumpChartPage(tester, birthData: buildBirthData());
 
-      // 一度トランジットを計算してから戻る。
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
       expect(container.read(visibleCrossChartAspectsProvider), isNotEmpty);
-
-      await tester.tap(find.text('ネイタル'));
-      await tester.pumpAndSettle();
 
       final chart = await container.read(natalChartProvider.future);
       container.read(selectedChartPointProvider.notifier).state =
           chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
-      // 円に線が無いものを一覧に出さない。
+      // 見出しを分けて出すので、同一チャートぶんには混ざらない。
       expect(
-        container.read(selectedPointRelatedAspectsProvider),
-        container.read(selectedPointAspectsProvider),
+        container.read(selectedPointAspectsProvider).every(
+              (aspect) => !aspect.isCrossChart,
+            ),
+        isTrue,
       );
+      expect(
+        container.read(selectedPointCrossChartAspectsProvider).every(
+              (aspect) => aspect.isCrossChart,
+            ),
+        isTrue,
+      );
+    });
+  });
+
+  group('トランジットとのアスペクト', () {
+    testWidgets('ネイタル表示でもタップした天体のトランジットを出す', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final chart = await container.read(natalChartProvider.future);
+
+      // 二重円へ切り替えずに、ネイタルの天体を選ぶ。
+      container.read(selectedChartPointProvider.notifier).state =
+          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      await tester.pumpAndSettle();
+
+      // 必要になった時点でトランジットが計算される。
+      expect(
+        container.read(selectedPointCrossChartAspectsProvider),
+        isNotEmpty,
+      );
+      // どの日時のトランジットかを見出しに出す。
+      expect(
+        find.textContaining('トランジットとのアスペクト'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2026年10月14日 09:30 JST'), findsWidgets);
+    });
+
+    testWidgets('対象日時を動かすと相手も変わる', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+      final chart = await container.read(natalChartProvider.future);
+      container.read(selectedChartPointProvider.notifier).state =
+          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      await tester.pumpAndSettle();
+
+      final before = container.read(selectedPointCrossChartAspectsProvider);
+      expect(before, isNotEmpty);
+
+      container.read(targetDateTimeProvider.notifier).next();
+      await tester.pumpAndSettle();
+
+      // 同じ天体でも別の瞬間の配置に対するアスペクトになる。
+      expect(
+        container.read(transitChartProvider).valueOrNull?.targetDateTime,
+        isNot(fixedNow),
+      );
+    });
+
+    testWidgets('選択を外すと出さない', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      expect(container.read(selectedPointCrossChartAspectsProvider), isEmpty);
+      expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
     });
   });
 

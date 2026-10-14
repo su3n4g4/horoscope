@@ -130,31 +130,27 @@ final visibleTransitPointsProvider = Provider<List<ChartPoint>>((ref) {
   return ref.watch(pointDisplayFilterProvider).apply(chart.points);
 });
 
-/// 選択中の点に関係するアスペクト。同一チャート内とクロスチャートの両方。
+/// 選択中の点とトランジットの間のアスペクト。
 ///
-/// **クロスチャートを足さないと「関連アスペクトなし」と嘘になる。**
-/// 二重円でトランジットの天体を選んだとき、その点が関わる線は
-/// すべてクロスチャート側にある。
+/// **ネイタル表示でも引ける。** 「この天体に今どのトランジットが来ているか」は
+/// ネイタルを見ているときに知りたいことなので、二重円に切り替えなくても
+/// 出せるようにしてある。必要になった時点でトランジットが計算される
+/// （対象日時の既定は現在日時）。
+///
+/// 同一チャート内のアスペクト（`selectedPointAspectsProvider`）とは
+/// **混ぜない。** 画面側で別の見出しに分けて出す。どちらのチャートの
+/// 相手なのかが混ざると、度数を読み違える。
 ///
 /// `involves` はチャート種別まで見て一致を判定するので、ネイタルの太陽と
 /// トランジットの太陽は別の点として扱われる。
-final selectedPointRelatedAspectsProvider = Provider<List<Aspect>>((ref) {
+final selectedPointCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
   final selected = ref.watch(selectedChartPointProvider);
   if (selected == null) return const <Aspect>[];
 
-  // **二重円を見ていないときは足さない。** トランジットを一度計算すると
-  // 結果は残るので、ネイタル表示でも混ぜると「円に線が無いのに一覧に
-  // 出ている」状態になる。計算結果は捨てていない（表示の範囲だけの話）。
-  if (ref.watch(selectedChartTypeProvider) != ChartType.transit) {
-    return ref.watch(selectedPointAspectsProvider);
-  }
-
-  return <Aspect>[
-    ...ref.watch(selectedPointAspectsProvider),
-    ...ref
-        .watch(visibleCrossChartAspectsProvider)
-        .where((aspect) => aspect.involves(selected)),
-  ];
+  return ref
+      .watch(visibleCrossChartAspectsProvider)
+      .where((aspect) => aspect.involves(selected))
+      .toList(growable: false);
 });
 
 /// 円に線を引くクロスチャートアスペクト。
