@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/aspect_category.dart';
@@ -24,6 +25,7 @@ import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
 import 'point_labels.dart';
+import 'transit_controls.dart';
 
 Future<void> showAspectListSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -43,6 +45,17 @@ class AspectListSheet extends ConsumerWidget {
     if (chart == null) return const SizedBox.shrink();
 
     final aspects = ref.watch(listedAspectsProvider);
+    final crossChart = ref.watch(listedCrossChartAspectsProvider);
+    final transit = ref.watch(transitChartProvider).valueOrNull;
+
+    // ネイタルぶんとトランジットぶんを 1 本のリストにするが、
+    // **見出しで区切って混ざらないようにする。**
+    final rows = <Widget>[
+      for (final aspect in aspects) _AspectRow(chart: chart, aspect: aspect),
+      if (crossChart.isNotEmpty) const _CrossChartHeading(),
+      for (final aspect in crossChart)
+        _AspectRow(chart: chart, aspect: aspect, outerChart: transit),
+    ];
 
     return SafeArea(
       child: ConstrainedBox(
@@ -57,19 +70,45 @@ class AspectListSheet extends ConsumerWidget {
             const _ScopeSwitches(),
             const Divider(height: 1),
             Expanded(
-              child: aspects.isEmpty
+              child: rows.isEmpty
                   ? const _EmptyBody()
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 16),
-                      itemCount: aspects.length,
-                      itemBuilder: (context, index) => _AspectRow(
-                        chart: chart,
-                        aspect: aspects[index],
-                      ),
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) => rows[index],
                     ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// トランジットぶんの区切り。**どの日時のトランジットかを必ず書く。**
+class _CrossChartHeading extends ConsumerWidget {
+  const _CrossChartHeading();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final birthData = ref.watch(birthDataProvider);
+    final targetUtc = ref.watch(targetDateTimeProvider);
+
+    final when = birthData == null
+        ? ''
+        : '（${formatTargetDateTime(
+            targetUtc: targetUtc,
+            zoneId: birthData.timeZoneId,
+          )} 時点）';
+
+    return Container(
+      width: double.infinity,
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Text(
+        'トランジットとのアスペクト$when　／　T 付きがトランジット側',
+        style: theme.textTheme.labelMedium,
       ),
     );
   }
@@ -80,8 +119,14 @@ class _SheetHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(listedAspectsProvider).length;
-    final total = ref.watch(natalChartProvider).valueOrNull?.aspects.length ?? 0;
+    final includeTransit = ref.watch(aspectListIncludeTransitProvider);
+    final count = ref.watch(listedAspectsProvider).length +
+        ref.watch(listedCrossChartAspectsProvider).length;
+    final total = (ref.watch(natalChartProvider).valueOrNull?.aspects.length ??
+            0) +
+        (includeTransit
+            ? ref.watch(crossChartAspectsProvider).length
+            : 0);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -177,6 +222,16 @@ class _ScopeSwitches extends ConsumerWidget {
             ref.read(aspectListVisibleOnlyProvider.notifier).state = enabled;
           },
         ),
+        // ネイタル表示でも引ける。「この配置に今どのトランジットが
+        // 来ているか」はネイタルを見ているときに知りたいこと。
+        SwitchListTile(
+          dense: true,
+          title: const Text('トランジットとのアスペクト'),
+          value: ref.watch(aspectListIncludeTransitProvider),
+          onChanged: (enabled) {
+            ref.read(aspectListIncludeTransitProvider.notifier).state = enabled;
+          },
+        ),
         SwitchListTile(
           dense: true,
           title: const Text('感受点どうしのアスペクト'),
@@ -192,24 +247,36 @@ class _ScopeSwitches extends ConsumerWidget {
 }
 
 /// 一覧の 1 行。タップで詳細を開く。
+///
+/// [outerChart] を渡すと `to` 側をそちらから引く。クロスチャートの相手は
+/// トランジット側にいるので、ネイタルから引くと同じ ID の別の点になる。
 class _AspectRow extends ConsumerWidget {
-  const _AspectRow({required this.chart, required this.aspect});
+  const _AspectRow({
+    required this.chart,
+    required this.aspect,
+    this.outerChart,
+  });
 
   final HoroscopeChart chart;
   final Aspect aspect;
+  final HoroscopeChart? outerChart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final from = chart.pointById(aspect.from.pointId);
-    final to = chart.pointById(aspect.to.pointId);
+    final to = aspect.isCrossChart
+        ? outerChart?.pointById(aspect.to.pointId)
+        : chart.pointById(aspect.to.pointId);
+    // T はトランジット側の印。区切りの見出しが流れても読み分けられる。
+    final toPrefix = aspect.isCrossChart ? 'T ' : '';
 
     return ListTile(
       dense: true,
       title: Text(
         '${from == null ? aspect.from.pointId : labelOfChartPoint(from)}'
         '　${labelOfAspectType(aspect.type)}　'
-        '${to == null ? aspect.to.pointId : labelOfChartPoint(to)}',
+        '$toPrefix${to == null ? aspect.to.pointId : labelOfChartPoint(to)}',
       ),
       subtitle: Text(
         '${labelOfAspectCategory(aspect.category)}'

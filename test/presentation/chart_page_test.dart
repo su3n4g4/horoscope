@@ -16,8 +16,10 @@ import 'package:horoscope/application/ephemeris_providers.dart';
 import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
+import 'package:horoscope/domain/model/aspect_category.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
+import 'package:horoscope/domain/settings/aspect_filter.dart';
 import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
@@ -280,6 +282,80 @@ void main() {
     });
   });
 
+  group('アスペクト一覧のトランジット', () {
+    testWidgets('ネイタル表示でもトランジットぶんが並ぶ', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+
+      // 既定で含める。
+      expect(container.read(aspectListIncludeTransitProvider), isTrue);
+      expect(container.read(listedCrossChartAspectsProvider), isNotEmpty);
+      expect(find.textContaining('トランジットとのアスペクト'), findsWidgets);
+
+      // 件数はネイタルぶんとトランジットぶんの合計。
+      final listed = container.read(listedAspectsProvider).length +
+          container.read(listedCrossChartAspectsProvider).length;
+      final total =
+          (await container.read(natalChartProvider.future))!.aspects.length +
+              container.read(crossChartAspectsProvider).length;
+      expect(find.text('$listed / $total 件'), findsOneWidget);
+    });
+
+    testWidgets('切るとネイタルぶんだけになる', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+      final withTransit = container.read(listedCrossChartAspectsProvider);
+      expect(withTransit, isNotEmpty);
+
+      await tester.tap(find.text('トランジットとのアスペクト').last);
+      await tester.pumpAndSettle();
+
+      expect(container.read(aspectListIncludeTransitProvider), isFalse);
+      expect(container.read(listedCrossChartAspectsProvider), isEmpty);
+      // ネイタルぶんは減らない。
+      expect(container.read(listedAspectsProvider), isNotEmpty);
+    });
+
+    testWidgets('一覧のカテゴリ絞り込みはトランジットぶんにも効く', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+
+      container.read(aspectListFilterProvider.notifier).state =
+          AspectFilter.defaults()
+              .withCategories(<AspectCategory>[AspectCategory.major]);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(listedCrossChartAspectsProvider).every(
+              (aspect) => aspect.category == AspectCategory.major,
+            ),
+        isTrue,
+      );
+    });
+
+    testWidgets('トランジットぶんもカテゴリ順・オーブ順に並ぶ（D-19）', (tester) async {
+      final container =
+          await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('アスペクト'));
+      await tester.pumpAndSettle();
+
+      final listed = container.read(listedCrossChartAspectsProvider);
+      final priorities =
+          listed.map((aspect) => aspect.category.priority).toList();
+      expect(priorities, orderedEquals(<int>[...priorities]..sort()));
+    });
+  });
+
   group('トランジットとのアスペクト', () {
     testWidgets('ネイタル表示でもタップした天体のトランジットを出す', (tester) async {
       final container =
@@ -472,9 +548,12 @@ void main() {
       await tester.tap(find.text('アスペクト'));
       await tester.pumpAndSettle();
 
-      final listed = container.read(listedAspectsProvider).length;
+      // 件数はネイタルぶんとトランジットぶんの合計（既定で両方出す）。
+      final listed = container.read(listedAspectsProvider).length +
+          container.read(listedCrossChartAspectsProvider).length;
       final total =
-          (await container.read(natalChartProvider.future))!.aspects.length;
+          (await container.read(natalChartProvider.future))!.aspects.length +
+              container.read(crossChartAspectsProvider).length;
       expect(find.text('$listed / $total 件'), findsOneWidget);
     });
 

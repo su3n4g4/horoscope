@@ -153,6 +153,56 @@ final selectedPointCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
       .toList(growable: false);
 });
 
+/// アスペクト一覧にトランジットとのアスペクトを含めるか。**既定で含める。**
+///
+/// 探索のための一時状態なので保存しない（`aspectListFilterProvider` と同じ）。
+final aspectListIncludeTransitProvider = StateProvider<bool>((ref) => true);
+
+/// 一覧に出すクロスチャートアスペクト。
+///
+/// 絞り込みと並びは一覧のネイタルぶんと揃える（カテゴリ順 → オーブの
+/// 狭い順。docs/decisions.md の `D-19`）。**ネイタルぶんとは別の
+/// まとまりとして画面へ出す。** 相手がどちらのチャートの点かが混ざると
+/// 度数を読み違える。
+final listedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
+  if (!ref.watch(aspectListIncludeTransitProvider)) return const <Aspect>[];
+
+  var aspects = ref
+      .watch(aspectListFilterProvider)
+      .apply(ref.watch(crossChartAspectsProvider));
+
+  if (ref.watch(aspectListVisibleOnlyProvider)) {
+    final natalIds = ref
+        .watch(visiblePointsProvider)
+        .map((point) => point.id)
+        .toSet();
+    final transitIds = ref
+        .watch(visibleTransitPointsProvider)
+        .map((point) => point.id)
+        .toSet();
+    aspects = aspects
+        .where(
+          (aspect) =>
+              natalIds.contains(aspect.from.pointId) &&
+              transitIds.contains(aspect.to.pointId),
+        )
+        .toList(growable: false);
+  }
+
+  final selected = ref.watch(selectedChartPointProvider);
+  if (selected != null && ref.watch(aspectListSelectedOnlyProvider)) {
+    aspects = aspects
+        .where((aspect) => aspect.involves(selected))
+        .toList(growable: false);
+  }
+
+  final sorted = <Aspect>[...aspects]..sort((a, b) {
+    final byCategory = a.category.priority.compareTo(b.category.priority);
+    return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
+  });
+  return List<Aspect>.unmodifiable(sorted);
+});
+
 /// 円に線を引くクロスチャートアスペクト。
 ///
 /// 種別のフィルタは円の線のもの（`aspectFilterProvider`、既定はメジャー）を
