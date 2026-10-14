@@ -21,6 +21,7 @@ import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/aspect_category.dart';
+import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
@@ -119,14 +120,16 @@ class _SheetHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final includeTransit = ref.watch(aspectListIncludeTransitProvider);
+    // トランジットぶんは、一覧に出しているときだけ分母にも足す。
+    final listedCrossChart = ref.watch(listedCrossChartAspectsProvider);
     final count = ref.watch(listedAspectsProvider).length +
-        ref.watch(listedCrossChartAspectsProvider).length;
-    final total = (ref.watch(natalChartProvider).valueOrNull?.aspects.length ??
-            0) +
-        (includeTransit
-            ? ref.watch(crossChartAspectsProvider).length
-            : 0);
+        listedCrossChart.length;
+    final total =
+        (ref.watch(natalChartProvider).valueOrNull?.aspects.length ?? 0) +
+            (ref.watch(aspectListIncludeTransitProvider) &&
+                    ref.watch(selectedChartTypeProvider) == ChartType.transit
+                ? ref.watch(crossChartAspectsProvider).length
+                : 0);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -222,16 +225,18 @@ class _ScopeSwitches extends ConsumerWidget {
             ref.read(aspectListVisibleOnlyProvider.notifier).state = enabled;
           },
         ),
-        // ネイタル表示でも引ける。「この配置に今どのトランジットが
-        // 来ているか」はネイタルを見ているときに知りたいこと。
-        SwitchListTile(
-          dense: true,
-          title: const Text('トランジットとのアスペクト'),
-          value: ref.watch(aspectListIncludeTransitProvider),
-          onChanged: (enabled) {
-            ref.read(aspectListIncludeTransitProvider.notifier).state = enabled;
-          },
-        ),
+        // **トランジット表示のときだけ出す。** ネイタルを見ているときに
+        // トランジットの切替があっても使い道がない。
+        if (ref.watch(selectedChartTypeProvider) == ChartType.transit)
+          SwitchListTile(
+            dense: true,
+            title: const Text('トランジットとのアスペクト'),
+            value: ref.watch(aspectListIncludeTransitProvider),
+            onChanged: (enabled) {
+              ref.read(aspectListIncludeTransitProvider.notifier).state =
+                  enabled;
+            },
+          ),
         SwitchListTile(
           dense: true,
           title: const Text('感受点どうしのアスペクト'),

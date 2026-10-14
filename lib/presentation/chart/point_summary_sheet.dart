@@ -18,6 +18,7 @@ import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
+import 'aspect_list_sheet.dart';
 import 'point_labels.dart';
 import 'transit_controls.dart';
 
@@ -27,6 +28,11 @@ class PointSummarySheet extends ConsumerWidget {
     required this.selected,
     super.key,
   });
+
+  /// 要約がとる高さの上限（px）。
+  ///
+  /// 円の領域を残すために固定する。アスペクトが何件あっても超えない。
+  static const double maxHeight = 180.0;
 
   final HoroscopeChart chart;
   final ChartPointRef selected;
@@ -48,18 +54,18 @@ class PointSummarySheet extends ConsumerWidget {
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       child: ConstrainedBox(
-        // **円を潰さない高さで止める。** 見出しが 2 つ付くと中身が伸びて
-        // 円の領域をはみ出す（RenderFlex overflow）ので、上限を決めて
-        // 中をスクロールさせる。
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        // **円の領域を圧迫しない高さで止める。** アスペクトが多い天体を
+        // 選ぶと中身が伸びて円が潰れるので、上限を固定して中をスクロール
+        // させる。件数の多い点はここで眺めるより一覧で見るほうが読みやすい
+        // ので、下の「一覧で見る」へ送る。
+        constraints: const BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              // 見出しと位置は常に見える。スクロールするのは下の一覧だけ。
               Row(
                 children: <Widget>[
                   Expanded(
@@ -67,6 +73,17 @@ class PointSummarySheet extends ConsumerWidget {
                       labelOfChartPoint(point),
                       style: theme.textTheme.titleMedium,
                     ),
+                  ),
+                  // 件数が多い天体はここで眺めるより一覧のほうが読みやすい。
+                  IconButton(
+                    tooltip: '${labelOfChartPoint(point)}のアスペクトを一覧で見る',
+                    icon: const Icon(Icons.list_alt_outlined),
+                    onPressed: () {
+                      // 一覧を選択中の点で絞った状態で開く。
+                      ref.read(aspectListSelectedOnlyProvider.notifier).state =
+                          true;
+                      showAspectListSheet(context);
+                    },
                   ),
                   IconButton(
                     tooltip: '選択を解除',
@@ -79,35 +96,46 @@ class PointSummarySheet extends ConsumerWidget {
                 ],
               ),
               Text(_positionText(point), style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 8),
-              // 同じチャートの中のアスペクト。
-              //
-              // トランジットの点を選んだときは出さない。この一覧は
-              // ネイタル内のアスペクトなので、相手が居ないのが当然で、
-              // 「関連アスペクトなし」と書くと誤解を招く。
-              if (selected.chartType == ChartType.natal)
-                _AspectSection(
-                  title: '関連アスペクト',
-                  emptyTitle: '関連アスペクトなし',
-                  aspects: aspects,
-                  selected: selected,
-                  counterpartChart: chart,
+              const SizedBox(height: 4),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      // 同じチャートの中のアスペクト。
+                      //
+                      // トランジットの点を選んだときは出さない。この一覧は
+                      // ネイタル内のアスペクトなので、相手が居ないのが当然で、
+                      // 「関連アスペクトなし」と書くと誤解を招く。
+                      if (selected.chartType == ChartType.natal)
+                        _AspectSection(
+                          title: '関連アスペクト',
+                          emptyTitle: '関連アスペクトなし',
+                          aspects: aspects,
+                          selected: selected,
+                          counterpartChart: chart,
+                        ),
+                      // **もう一方のチャートとのアスペクトは別の見出しにする。**
+                      // 相手がどちらのチャートの点かが混ざると度数を読み違える。
+                      if (crossChart.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        _CrossChartSectionTitle(selected: selected),
+                        _AspectSection(
+                          title: null,
+                          emptyTitle: null,
+                          aspects: crossChart,
+                          selected: selected,
+                          counterpartChart:
+                              selected.chartType == ChartType.natal
+                              ? ref.watch(transitChartProvider).valueOrNull
+                              : chart,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              // **もう一方のチャートとのアスペクトは別の見出しにする。**
-              // 相手がどちらのチャートの点かが混ざると度数を読み違える。
-              if (crossChart.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
-                _CrossChartSectionTitle(selected: selected),
-                _AspectSection(
-                  title: null,
-                  emptyTitle: null,
-                  aspects: crossChart,
-                  selected: selected,
-                  counterpartChart: selected.chartType == ChartType.natal
-                      ? ref.watch(transitChartProvider).valueOrNull
-                      : chart,
-                ),
-              ],
+              ),
             ],
           ),
         ),
@@ -156,34 +184,29 @@ class _AspectSection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (heading != null) Text(heading, style: theme.textTheme.labelMedium),
-        if (aspects.isNotEmpty)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 132),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: aspects.length,
-              itemBuilder: (context, index) {
-                final aspect = aspects[index];
-                final counterpart = aspect.counterpartOf(selected);
-                final other = counterpart == null
-                    ? null
-                    : counterpartChart?.pointById(counterpart.pointId);
+        // 外側がスクロールするので、ここは素直に積む。
+        for (final aspect in aspects)
+          Builder(
+            builder: (context) {
+              final counterpart = aspect.counterpartOf(selected);
+              final other = counterpart == null
+                  ? null
+                  : counterpartChart?.pointById(counterpart.pointId);
 
-                // タップで詳細へ。円から 2 タップで掘り下げられる。
-                return InkWell(
-                  onTap: () => showAspectDetailSheet(context, aspect: aspect),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(
-                      '${other == null ? counterpart?.pointId ?? '?' : labelOfChartPoint(other)}'
-                      '　${labelOfAspectType(aspect.type)}'
-                      '　${Dms.fromDegrees(aspect.orb).toDegreeMinuteString()}',
-                      style: theme.textTheme.bodySmall,
-                    ),
+              // タップで詳細へ。円から 2 タップで掘り下げられる。
+              return InkWell(
+                onTap: () => showAspectDetailSheet(context, aspect: aspect),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${other == null ? counterpart?.pointId ?? '?' : labelOfChartPoint(other)}'
+                    '　${labelOfAspectType(aspect.type)}'
+                    '　${Dms.fromDegrees(aspect.orb).toDegreeMinuteString()}',
+                    style: theme.textTheme.bodySmall,
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
       ],
     );

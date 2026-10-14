@@ -147,6 +147,14 @@ final selectedPointCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
   final selected = ref.watch(selectedChartPointProvider);
   if (selected == null) return const <Aspect>[];
 
+  // **ネイタルを見ているときは出さない。** トランジットはチャート種別で
+  // トランジットを選んだときに見るもので、ネイタル表示に混ぜると
+  // 「いつの配置の話なのか」が分かりにくい。ここで出さなければ
+  // トランジットの計算も走らない。
+  if (ref.watch(selectedChartTypeProvider) != ChartType.transit) {
+    return const <Aspect>[];
+  }
+
   return ref
       .watch(visibleCrossChartAspectsProvider)
       .where((aspect) => aspect.involves(selected))
@@ -154,6 +162,9 @@ final selectedPointCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
 });
 
 /// アスペクト一覧にトランジットとのアスペクトを含めるか。**既定で含める。**
+///
+/// **効くのはトランジット表示のときだけ。** ネイタル表示では一覧にも
+/// 出さないので、画面にもこのトグルを出さない。
 ///
 /// 探索のための一時状態なので保存しない（`aspectListFilterProvider` と同じ）。
 final aspectListIncludeTransitProvider = StateProvider<bool>((ref) => true);
@@ -165,6 +176,9 @@ final aspectListIncludeTransitProvider = StateProvider<bool>((ref) => true);
 /// まとまりとして画面へ出す。** 相手がどちらのチャートの点かが混ざると
 /// 度数を読み違える。
 final listedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
+  if (ref.watch(selectedChartTypeProvider) != ChartType.transit) {
+    return const <Aspect>[];
+  }
   if (!ref.watch(aspectListIncludeTransitProvider)) return const <Aspect>[];
 
   var aspects = ref
