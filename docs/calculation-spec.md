@@ -1,12 +1,14 @@
 # ホロスコープ算出 技術仕様
 
-本ドキュメントは「天体位置・ハウス・アングルをどう算出しているか」の技術構成をまとめる。
-占星術的な解釈（意味づけ）は対象外。実装済みの範囲は [CLAUDE.md](../CLAUDE.md) の優先順位・絶対に守ることに従う。
+**算出の詳細の正典。** 「天体位置・ハウス・アングルをどう算出し、
+何をもって正しいとするか」をまとめる。占星術的な解釈（意味づけ）は対象外。
 
-**進捗・現在地はここに書かない** → [roadmap.md](roadmap.md) が唯一の記録。
-このドキュメントは「実装されている算出の仕組みがどうなっているか」だけを述べる。
+- 層構成・状態管理・永続化・描画・ビルド → [architecture.md](architecture.md)
+- モデルの型と計算責務 → [domain-model.md](domain-model.md)
+- アスペクト角・オーブ既定値・感受点の式 → `astrology-reference` skill（**数値の唯一の出どころ**）
+- **進捗・現在地** → [roadmap.md](roadmap.md)（唯一の記録。ここには書かない）
 
-## 1. 全体構成
+## 1. 算出の流れ
 
 ```
 入力（生年月日時・出生地・タイムゾーン）
@@ -19,18 +21,10 @@
        └─ SwephEphemerisGateway （唯一の実装、Swiss Ephemeris 使用）
 ```
 
-依存方向は `presentation → application → domain ← infrastructure`。
-`core` と `domain` は Flutter にも `package:sweph` にも依存しない。
-この制約は [test/architecture/layer_boundaries_test.dart](../test/architecture/layer_boundaries_test.dart)
-で機械的に検証されており、新しいファイルが境界を破ると即座にテストが落ちる。
-
-| ディレクトリ | 役割 | 依存禁止 |
-| --- | --- | --- |
-| `lib/core` | 角度・ユリウス日・タイムゾーンの純粋なユーティリティ | `flutter`, `sweph` |
-| `lib/domain` | 占星術ドメインのポートと列挙 | `flutter`, `sweph`, infrastructure, presentation |
-| `lib/application` | ユースケース・Riverpod provider | ウィジェット, `sweph` |
-| `lib/infrastructure/ephemeris` | `package:sweph` を使う唯一の場所 | — |
-| `lib/presentation` | UI・日本語表示名 | `sweph` |
+この流れのうち `core` と `domain` は Flutter にも `package:sweph` にも依存せず、
+`package:sweph` を import できるのは `lib/infrastructure/ephemeris` だけ。
+層の一覧と依存規則は [architecture.md の 4 章](architecture.md#4-層構成と依存規則)、
+機械的な検証は [test/architecture/layer_boundaries_test.dart](../test/architecture/layer_boundaries_test.dart)。
 
 ## 2. 時刻処理
 
@@ -223,14 +217,15 @@ MVP の既定はトロピカル。
 | `signedDifferenceDegrees(from, to)` | `(-180, 180]` | 黄道十二宮の進行方向（反時計回り）を正とする符号付き差分。アプライング／セパレーティング判定など方向が要る場面向け |
 | `Dms.fromDegrees(x)` | — | 度分秒への分解（表示専用。計算には常に元の `double` を使う） |
 
-## 7. AI 出力・設定・タイムゾーン依存パッケージ
+## 7. 算出が依存しているパッケージ
 
-- `timezone`（tzdata）: 端末 TZ に依存しない UTC 変換に必須。
-- `path_provider`: 設定・出生データのローカル保存先、および `sweph` の天体暦書き出し先。
-- `intl`: 表示フォーマット用（presentation 層）。
-- `flutter_riverpod`: 状態管理。「計算済みデータ」と「表示状態」を別 provider に分離する設計方針
-  （[lib/application/ephemeris_providers.dart](../lib/application/ephemeris_providers.dart)）。
-  表示フィルタや選択状態を変えても計算結果を破棄しない、という CLAUDE.md の方針をここで体現している。
+| パッケージ | 算出での役割 |
+| --- | --- |
+| `sweph` | Swiss Ephemeris 本体（→ 3 章）。`infrastructure/ephemeris` のみ |
+| `timezone` | IANA tzdata。端末 TZ に依存しない UTC 変換に必須（→ 2 章） |
+| `path_provider` | `sweph` が天体暦を書き出す先の解決（→ 3.3） |
+
+全依存とその採用理由は [architecture.md の 3 章](architecture.md#3-技術選定と依存パッケージ)。
 
 ## 8. 数値・式をこのドキュメントに先取りして書かない
 
@@ -245,31 +240,63 @@ MVP の既定はトロピカル。
 AI 出力の**スキーマ**は [ai-export-spec.md](ai-export-spec.md) にある。
 いずれも構造と型だけを定義しており、数値は skill 側に置いている。
 
-## 9. 検証体制（このドキュメントとの関係）
+## 9. 検証体制
 
-このドキュメントに書いた実装がエンジンの出力と整合しているかどうかは、このドキュメント自体では
-検証できない。検証は以下の 2 層で行う（詳細は [README.md](../README.md) のテスト戦略、
-および [test/fixtures/reference_ephemeris.json](../test/fixtures/reference_ephemeris.json) を参照）。
+**算出の正しさをどう担保しているか。** テストの置き場とコマンドは
+[architecture.md の 9 章](architecture.md#9-テストの置き場)、
+外部照合の転記手順は [external-verification.md](external-verification.md) にある。
+ここには「何をもって正しいとするか」を書く。
 
-1. **ホスト側テスト**（`flutter test`）— `RecordedEphemerisGateway` / `SyntheticEphemerisGateway`
-   を使い、エンジンなしで回帰・境界値を検証する。
-2. **実機プローブ**（`flutter test integration_test/ephemeris_probe_test.dart`）— 実際に
-   Swiss Ephemeris を呼び、天文学的事実に基づく範囲検査と fixture 採取を行う。
-3. **外部ソースとの照合**（`flutter test`）— 外部ソースから転記した値を
-   [test/external/](../test/external/) に置き、
-   [`external_agreement_test.dart`](../test/verification/external_agreement_test.dart)
-   が fixture と自動で突き合わせる。手順は
-   [docs/external-verification.md](external-verification.md)。
+開発機（Windows）から実エンジンを呼べないため（[architecture.md の 10 章](architecture.md#10-ビルドとプラットフォーム)）、
+検証は 3 段に分かれる。
 
-1 と 2 だけでは、天体暦そのものの正しさ（視位置フラグや UT/ET の取り違えといった系統誤差）は
-保証できない。fixture はエンジン自身の出力なので、初回採取時の誤りはそのまま固定されるからである。
-3 がその唯一の検出手段であり、**転記が 0 件の間は未検証**（`flutter test` が毎回その旨を報告する）。
+| 段 | 実行 | 検証できること |
+| --- | --- | --- |
+| ホスト側テスト | `flutter test` | エンジンに依存しない計算と、fixture に対する回帰 |
+| 実機プローブ | `flutter test integration_test/ephemeris_probe_test.dart` | 天体暦が読めているか、天文学的事実に基づく範囲検査。fixture の採取 |
+| 外部ソースとの照合 | `flutter test`（転記後は自動） | 天体暦そのものの正しさ |
 
-なお期待値の種類ごとに検証手段が異なる点に注意。
+### 9.1 エンジンを差し替える 2 つのテストダブル
+
+ホスト側テストでエンジンが必要なロジックを検証するための [test/support/](../test/support/) の 2 種。
+
+| ダブル | 性質 | 用途 |
+| --- | --- | --- |
+| `SyntheticEphemerisGateway` | 任意の黄経を指定できる | 0°/360° 境界やオーブ境界を狙う |
+| `RecordedEphemerisGateway` | 実機で採取した実測値を再生する。**fixture に無い問い合わせは近似せず例外** | 実測値に対する回帰検出 |
+
+後者が例外を投げるのは設計である。**値を捏造しないため。**
+検証したい値が fixture に無い場合は、値を書くのではなく実機プローブの採取対象を増やす
+（手順は `ephemeris-fixture` skill）。
+
+**`test/fixtures/*.json` を手で書き換えてはいけない。** 実機プローブの出力のみを入れる。
+テストを通すために編集するのは計算エラーの隠蔽と同じ。
+
+### 9.2 fixture だけでは天体暦の正しさを保証できない
+
+ホスト側テストと実機プローブだけでは、**天体暦そのものの正しさ**
+（視位置フラグや UT/ET の取り違えといった系統誤差）は保証できない。
+fixture はエンジン自身の出力なので、初回採取時の誤りはそのまま固定されるからである。
+
+外部ソースとの照合がその唯一の検出手段であり、**転記が 0 件の間は未検証**
+（`flutter test` が毎回その旨を報告する）。照合の実施状況は
+[roadmap.md](roadmap.md) の「Phase をまたぐ未完了項目」にある。
+
+照合の際、以下は「計算方式の違い」であって誤差ではない。
+
+- 視位置（apparent）か幾何学的位置か — 本アプリは Swiss Ephemeris 既定の視位置
+- トロピカルかサイデリアルか — 既定はトロピカル
+- Lilith の方式（ミーン／オスキュレーティング／補間）
+- ノードの方式（トゥルー／ミーン）
+
+また **astro.com との一致はエンジンの検証にならない**（中身が同じ Swiss Ephemeris のため）。
+理由は 3.1 に書いた。独立系統の裏取りには JPL Horizons 等が必要。
+
+### 9.3 期待値の種類で検証手段が変わる
 
 | 期待値の種類 | 検証手段 | 例 |
 | --- | --- | --- |
 | 定義から導出できる値 | 手計算・別実装での検算 | ユリウス日、サイン境界、アスペクト角 |
 | 権威あるデータへの問い合わせ | データソースの版を記録して照合 | タイムゾーン（IANA tzdata） |
 | 純粋数学 | テストの実行そのもの | 角度の正規化、分離角 |
-| エンジンの出力 | **外部ソースとの照合が必須** | 天体の黄経、ハウスカスプ |
+| **エンジンの出力** | **外部ソースとの照合が必須** | 天体の黄経、ハウスカスプ |

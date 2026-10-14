@@ -4,7 +4,9 @@
 正確に計算し、視覚化し、AI へ渡せる形式で出力する。
 **占星術的な解釈はアプリ側では行わない。**
 
-全体設計とテスト戦略は [README.md](README.md) に、開発の進め方は本ファイルに書く。
+技術構成は [docs/architecture.md](docs/architecture.md) に、算出と検証体制は
+[docs/calculation-spec.md](docs/calculation-spec.md) に、開発環境と開発コマンドは
+[README.md](README.md) に、開発の進め方は本ファイルに書く。
 
 ## 前提
 
@@ -20,9 +22,10 @@
 | --- | --- |
 | [docs/roadmap.md](docs/roadmap.md) | **Phase 構成と現在地。進捗の唯一の記録** |
 | [docs/decisions.md](docs/decisions.md) | 占星術・UI 上の判断と回答記録 |
+| [docs/architecture.md](docs/architecture.md) | 技術構成（層・状態管理・永続化・描画・ビルド・テストの置き場） |
 | [docs/domain-model.md](docs/domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [docs/ai-export-spec.md](docs/ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
-| [docs/calculation-spec.md](docs/calculation-spec.md) | 実装済みの天文計算の技術構成 |
+| [docs/calculation-spec.md](docs/calculation-spec.md) | 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス）と検証体制 |
 | [docs/external-verification.md](docs/external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式 |
 | `ephemeris-fixture` skill | fixture の採取手順 |

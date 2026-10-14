@@ -195,15 +195,21 @@ Bottom Navigation には出さず、チャート画面の内部で切り替え�
 
 ## 6. 基盤と計算エンジン接続
 
+算出そのものの仕組み（壁時計時刻 → UTC → ユリウス日 → エンジン、
+Swiss Ephemeris の素性、天体・ハウス・角度の一覧）は
+[calculation-spec.md](calculation-spec.md) が正典。
+ここには**層の配置として押さえるべきこと**だけを書く。
+
 ### 6.1 時刻（`lib/core/`）
 
-- `TimeZoneService.resolve(zoneId, localWallClock)` が壁時計時刻を UTC にする。
-  端末のローカルタイムゾーンや固定オフセットは**使わない**。
-  1948〜1951 年の日本の夏時間のような歴史的オフセットも tzdata が解決する
-- 結果の `ResolvedInstant` は UTC・オフセット・略称に加えて `isAmbiguous` を持つ。
-  DST 切替で「存在しない時刻」「2 回存在する時刻」になる場合の警告用。自動補正はしない
+- `TimeZoneService` が出生地の IANA タイムゾーンで壁時計時刻を UTC にする。
+  端末のローカルタイムゾーンや固定オフセットは**使わない**
 - `JulianDay` は UT 基準のユリウス日の値オブジェクト。
   **計算エンジンへ渡す時刻は必ずこの型を経由し、`DateTime` を直接渡さない**
+- どちらも `core` にあり、Flutter にもエンジンにも依存しない
+
+DST 曖昧時刻の扱いと歴史的オフセットは
+[calculation-spec.md の 2 章](calculation-spec.md#2-時刻処理)。
 
 ### 6.2 角度（[lib/core/angle.dart](../lib/core/angle.dart)）
 
@@ -227,25 +233,14 @@ Bottom Navigation には出さず、チャート画面の内部で切り替え�
 
 [lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart](../lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart)。
 `HeavenlyBody` / `Hsys` / `SwephFlag` といった sweph の型はこのファイルの外に出ない。
+**アプリ内で `package:sweph` を import してよいのはここだけ**で、
+その制約は層境界テストが機械的に検証している（→ 4 章）。
 
-押さえておくべき実装上の事情が 3 つある。
-
-1. **天体暦ファイルは一度ファイルシステムへ書き出す。**
-   `sweph` はアセットから読んだ `.se1` を書き出してから Swiss Ephemeris に読ませる。
-   既定の書き出し先は相対パスで、Android ではプロセスのカレントディレクトリが
-   読み取り専用の `/` になり失敗するため、`getApplicationSupportDirectory()` 配下を明示する
-2. **`swe_houses_ex` の `cusps` は 1 始まり**（`cusps[0]` は未使用）。
-   `EphemerisHouses.cusps` に詰め替えるとき 0 始まりへシフトする。
-   `ascmc` の添字（ASC=0, MC=1, ARMC=2, Vertex=3, Equatorial ASC=4）は
-   Swiss Ephemeris の定義に基づく固定値
-3. **読み込み失敗は黙って劣化する。**
-   天体暦ファイルが読めないと Swiss Ephemeris は Moshier 解析近似へ自動フォールバックし、
-   主要天体はそれらしい値を返し続けるが**小惑星とキロンだけが計算不能**になる。
-   これを見逃さないため、実機プローブが小惑星の計算成功を明示的に検証している
-
-使う天体暦ファイルはパッケージ同梱のもの（西暦 1800〜2400 年）。
-`sepl_18.se1`（主要惑星）/ `semo_18.se1`（月・オスキュレーティング Lilith）/
-`seas_18.se1`（キロンと小惑星）/ `seleapsec.txt`。
+初期化の事情（天体暦ファイルを書き出す理由）・`swe_houses_ex` の添字・
+読み込み失敗時に Moshier 近似へ黙って劣化する挙動は
+calculation-spec.md の 3.3 と
+[3.4](calculation-spec.md#34-天体暦ファイルとフォールバックの検出)。
+**どれも「数値がそれらしいこと」では検出できない**ので、実機プローブが明示的に検証している。
 
 ### 6.5 流派が分かれる事項は enum と設定で切り替える
 
@@ -302,7 +297,7 @@ provider を足すときはこの向きを壊さないこと。
 `selectedChartPointProvider` は**表示制御にのみ**使い、計算データを書き換えない。
 
 分離すべき状態の一覧（8 分類）と「変更時に再計算するか」の表は
-[domain-model.md の「分離する状態」](domain-model.md#分離する状態8-分類) にある。
+[domain-model.md の「分離する状態」](domain-model.md#分離する状態9-分類) にある。
 **表示フィルタと AI 出力設定は別の状態**で、円にメジャーだけ出していても
 AI 出力にはマイナーを含められる必要がある。
 
@@ -342,64 +337,29 @@ AI 出力にはマイナーを含められる必要がある。
 
 ---
 
-## 9. テストの 2 層構成と外部照合
+## 9. テストの置き場
 
-**ここが最も説明を要する部分。** 開発機で実エンジンが動かないことへの対処である。
+**開発機で実エンジンが動かない**（→ 10 章）ため、テストが 2 層に分かれている。
+**何をもって正しいとするか**（テストダブルの性質・fixture の扱い・外部照合の必要性・
+期待値の種類ごとの検証手段）は
+[calculation-spec.md の 9 章](calculation-spec.md#9-検証体制)にまとめてある。
+ここには「どのテストがどこにあるか」だけを書く。
 
-### 9.1 ホスト側テスト（`flutter test`）— 数秒・常時実行
-
-エンジンに依存しない部分をすべて検証する。エンジンが必要なロジックは
-[test/support/](../test/support/) のテストダブル 2 種を使う。
-
-| ダブル | 性質 | 用途 |
+| 置き場 | 対象 | 実行 |
 | --- | --- | --- |
-| `SyntheticEphemerisGateway` | 任意の黄経を指定できる | 0°/360° 境界やオーブ境界を狙う |
-| `RecordedEphemerisGateway` | 実機で採取した実測値を再生する。**fixture に無い問い合わせは近似せず例外** | 実測値に対する回帰検出 |
-
-後者が例外を投げるのは設計である。値を捏造しないため。
-
-### 9.2 実機プローブ（`flutter test integration_test/ephemeris_probe_test.dart`）
-
-Android 実機かエミュレータの接続が必要。役割は 2 つ。
-
-1. **エンジンの検証** — 天体暦が本当に読めているか、太陽の黄経速度が約 1°/日か、
-   対向ハウスが 180° 離れているか等、**天文学的事実に基づく範囲検査**
-2. **fixture の採取** — 出力の `FIXTURE_BEGIN` 〜 `FIXTURE_END` を
-   [test/fixtures/reference_ephemeris.json](../test/fixtures/reference_ephemeris.json) に保存する。
-   手順は `ephemeris-fixture` skill
-
-**`test/fixtures/*.json` を手で書き換えてはいけない。** 実機プローブの出力のみを入れる。
-テストを通すために編集するのは計算エラーの隠蔽と同じ。
-
-### 9.3 外部ソースとの照合（`flutter test`）
-
-1 と 2 だけでは**天体暦そのものの正しさを保証できない**。
-fixture はエンジン自身の出力なので、初回採取時の誤りはそのまま固定される。
-そこで外部ソース（astro.com / JPL Horizons 等）と一度目視照合し、
-結果を [test/external/](../test/external/) に転記しておく。以後は
-[external_agreement_test.dart](../test/verification/external_agreement_test.dart)
-が毎回自動で再照合する。手順は [external-verification.md](external-verification.md)。
-
-照合の際、以下は「計算方式の違い」であって誤差ではない。
-
-- 視位置（apparent）か幾何学的位置か
-- トロピカルかサイデリアルか
-- Lilith の方式（ミーン／オスキュレーティング／補間）
-- ノードの方式（トゥルー／ミーン）
-
-照合の実施状況は [roadmap.md](roadmap.md) の「Phase をまたぐ未完了項目」にある。
-
-### 9.4 期待値の種類で検証手段が変わる
-
-| 期待値の種類 | 検証手段 | 例 |
-| --- | --- | --- |
-| 定義から導出できる | 手計算・別実装での検算 | ユリウス日、サイン境界、アスペクト角 |
-| 権威あるデータへの問い合わせ | ソースの版を記録して照合 | タイムゾーン（IANA tzdata） |
-| 純粋数学 | テストの実行そのもの | 角度の正規化、分離角 |
-| **エンジンの出力** | **外部ソースとの照合が必須** | 天体の黄経、ハウスカスプ |
+| [test/architecture/](../test/architecture/) | 層の依存規則（→ 4 章） | `flutter test` |
+| [test/core/](../test/core/) | 角度・ユリウス日・タイムゾーン | 同 |
+| [test/domain/](../test/domain/) | モデルとドメインの計算 | 同 |
+| [test/application/](../test/application/) | provider の状態と分離 | 同 |
+| [test/presentation/](../test/presentation/) | 画面の状態の出入り・円の幾何・記号フォント | 同 |
+| [test/infrastructure/](../test/infrastructure/) | 永続化・地点データ | 同 |
+| [test/verification/](../test/verification/) | 外部ソースとの自動再照合 | 同 |
+| [test/support/](../test/support/) | テストダブル 2 種（これ自体はテストではない） | — |
+| [integration_test/](../integration_test/) | 実エンジンの検証と fixture 採取 | `flutter test integration_test/ephemeris_probe_test.dart`（要接続デバイス） |
+| [test/fixtures/](../test/fixtures/) | 実機プローブが採取した実測値 | **手で編集しない** |
+| [test/external/](../test/external/) | 外部ソースから転記した値 | 転記は人の作業 |
 
 ---
-
 ## 10. ビルドとプラットフォーム
 
 ### 対象
@@ -426,10 +386,8 @@ Visual Studio の「C++ によるデスクトップ開発」ワークロード�
 
 ### 検証コマンド
 
-```bash
-flutter analyze    # 警告ゼロを維持する
-flutter test       # ホスト側テスト（数秒）
-```
+[README.md](../README.md) にまとめてある。`flutter analyze` 警告ゼロと `flutter test` 全通過が
+全 Phase 共通の完了条件（13 章のフックが機械的に強制する）。
 
 ---
 
@@ -521,9 +479,11 @@ Markdown や JSON の編集では analyze は走らない。
 | 開発の進め方・絶対に守ること | [CLAUDE.md](../CLAUDE.md) |
 | 占星術・UI 上の判断の経緯 | [decisions.md](decisions.md) |
 | ドメインモデルの型と計算責務 | [domain-model.md](domain-model.md) |
-| 天文計算まわりの詳細 | [calculation-spec.md](calculation-spec.md) |
+| 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス） | [calculation-spec.md](calculation-spec.md) |
+| 何をもって計算が正しいとするか | [calculation-spec.md の 9 章](calculation-spec.md#9-検証体制) |
 | AI 出力の JSON スキーマと日本語テキスト形式 | [ai-export-spec.md](ai-export-spec.md) |
 | 外部照合の手順 | [external-verification.md](external-verification.md) |
 | アスペクト角・オーブ既定値・感受点の式 | `astrology-reference` skill **（数値の唯一の出どころ）** |
 | fixture の採取手順 | `ephemeris-fixture` skill |
-| ビルド環境のつまずき | [README.md](../README.md) |
+| テストの置き場 | このファイルの 9 章 |
+| ビルド環境のつまずき・開発コマンド | [README.md](../README.md) |

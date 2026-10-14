@@ -9,10 +9,11 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 
 | ファイル | 内容 |
 | --- | --- |
+| [architecture.md](architecture.md) | 技術構成（層・状態管理・永続化・描画・ビルド・テストの置き場） |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
 | [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-20` 回答済み・`D-21` 未回答**） |
-| [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
+| [calculation-spec.md](calculation-spec.md) | 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス）と検証体制 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
 
