@@ -80,6 +80,25 @@ Dart SDK は `^3.10.7`。`version: 0.1.0+1` は AI 出力の `metadata.appVersio
 FFI プラグインなので、ビルド環境に NDK と CMake が必要になる（→ 10 章）。
 この重さを受け入れた代わりに、天体暦ファイルに基づく高精度計算が使える。
 
+スイスの Astrodienst AG が開発しているライブラリで、本体の元データは NASA JPL の
+惑星暦 DE431。エンジン自体の仕様（元データ・計算範囲・3 つの計算モード・精度の公称値）は
+[calculation-spec.md の 3.1](calculation-spec.md#31-swiss-ephemeris-とは何か) にまとめてある。
+
+### Swiss Ephemeris のライセンスは AGPL-3.0
+
+`sweph` パッケージの LICENSE は **AGPL-3.0**。Swiss Ephemeris 本体も Astrodienst が
+AGPL と有償のプロフェッショナルライセンスの二択で提供している。
+
+AGPL は**ネットワーク経由で使わせる場合にもソース開示義務が及ぶ**設計のライセンスである。
+
+- 現在の前提（個人の端末で動かし、配布しない）では義務が発生しない
+- **Web 版を一般公開する場合は条件の確認が必要**になる。
+  Phase 9（候補）の `D-21` に注記してある
+
+同梱データのライセンス（GeoNames の CC BY 4.0、Noto Sans Symbols の SIL OFL）は
+12 章の「記号フォントを同梱している」にある。これらは表示義務があるので
+`LicenseRegistry` へ登録してライセンス画面に出している。
+
 ### なぜ Riverpod なのか
 
 採用理由と却下した選択肢（`provider` / BLoC）は

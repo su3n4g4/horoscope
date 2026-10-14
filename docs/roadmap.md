@@ -11,7 +11,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | --- | --- |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
 | [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
-| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-20` 全件回答済み**） |
+| [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-20` 回答済み・`D-21` 未回答**） |
 | [calculation-spec.md](calculation-spec.md) | 実装済みの天文計算の技術構成 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式（**数値の唯一の出どころ**） |
@@ -27,10 +27,11 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | [2](#phase-2-感受点と小惑星) | 感受点と小惑星 | **完了** |
 | [3](#phase-3-アスペクト) | アスペクト | **完了** |
 | [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | **完了** |
-| [5](#phase-5-トランジット) | トランジット | **次はここ** |
-| [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | 未着手 |
+| [5](#phase-5-トランジット) | トランジット | **完了**（実機確認は未実施） |
+| [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | **次はここ** |
 | [7](#phase-7-一覧画面) | 一覧画面と詳細 | 未着手 |
 | [8](#phase-8-ai-出力) | AI 出力 | 未着手 |
+| [9](#phase-9-web-対応候補) | Web 対応（**候補。初回要件に無い**） | 未着手 |
 
 ### Phase をまたぐ未完了項目
 
@@ -244,13 +245,13 @@ Phase 4
 
 ### タスク
 
-- [ ] `TransitChartCalculator`
-- [ ] 二重円描画（内側 Natal / 外側 Transit）
-- [ ] 対象日時の選択・前へ・次へ・現在日時へ戻る
-- [ ] 移動単位の選択（1時間 / 1日 / 1週間 / 1か月 / 1年）と前後ボタンへの反映
-- [ ] Natal × Transit クロスチャートアスペクト
-- [ ] Transit 天体タップ時のクロスアスペクト強調
-- [ ] 上記のテスト
+- [x] `TransitChartCalculator`
+- [x] 二重円描画（内側 Natal / 外側 Transit）
+- [x] 対象日時の選択・前へ・次へ・現在日時へ戻る
+- [x] 移動単位の選択（1時間 / 1日 / 1週間 / 1か月 / 1年）と前後ボタンへの反映
+- [x] Natal × Transit クロスチャートアスペクト
+- [x] Transit 天体タップ時のクロスアスペクト強調
+- [x] 上記のテスト
 
 クロスチャートアスペクトは `from` / `to` が**どちらのチャートに属するか**を必ず保持する。
 色だけで区別せず、チャート種別をデータとして持つ。
@@ -260,6 +261,14 @@ Phase 4
 - 日時移動が移動単位に追従する
 - クロスチャートアスペクトからチャート種別が失われない
 - 期待されるテスト: `test/domain/cross_chart_aspect_test.dart` / `test/presentation/transit_navigation_test.dart`
+      — 実際の置き場は `test/domain/transit_chart_calculator_test.dart`
+      （組み立て・クロスチャートアスペクト・別人／種別の取り違えの拒否）/
+      `test/domain/chart_aspects_test.dart`（同一チャート内とクロスの振り分けの検証）/
+      `test/domain/date_step_test.dart`（移動単位の加算）/
+      `test/application/transit_providers_test.dart`（対象日時と移動単位の状態）/
+      `test/presentation/chart_page_test.dart`（日時操作と二重円の選択強調）
+
+**満たした**（2026-10-14）。**ただし実機・release での二重円の目視確認は未実施。**
 
 ### 要判断
 
@@ -354,6 +363,79 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 
 ---
 
+## Phase 9: Web 対応（候補）
+
+**初回要件に含まれていない追加 Phase。** 着手するかどうかは未決で、
+Phase 8 までの完了条件には影響しない。
+
+2026-10-11 に実装の調査だけ行った結果をここに残す。コードは一切変更していない。
+
+### 先行
+
+Phase 8（Web 固有の作業に入る前に、Android 上で機能が揃っていること）
+
+### 調査済みの前提
+
+- `sweph: ^3.2.1` は Web をサポートする。非 Web は FFI、Web は
+  `universal_ffi` 経由の WASM（パッケージ同梱の `assets/sweph.wasm`、484KB）。
+  パッケージの `pubspec.yaml` に `web: pluginClass: Sweph` の宣言がある
+- Web では `epheFilesPath` と `swe_set_ephe_path` が無効。天体暦は
+  `Sweph.init(epheAssets:)` でメモリへ載せるのが唯一の供給経路。
+  [sweph_ephemeris_gateway.dart](../lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart)
+  は既にこの形で呼んでいるが、`getApplicationSupportDirectory()` が
+  Web で失敗するため `kIsWeb` の分岐が必要
+- `timezone` は純 Dart なので Web でも動く。地点データ・シンボルフォントも
+  `rootBundle` 経由なのでそのまま使える
+- `dart:io` に依存しているのは 3 ファイルのみ
+  （[file_birth_data_repository.dart](../lib/infrastructure/storage/file_birth_data_repository.dart)、
+  [file_display_settings_repository.dart](../lib/infrastructure/storage/file_display_settings_repository.dart)、
+  [storage_providers.dart](../lib/application/storage_providers.dart)）。
+  永続化はポート（`BirthDataRepository` / `DisplaySettingsRepository`）に
+  なっていて JSON 変換も mapper に分離済みなので、実装を 1 つ足して
+  provider で差し替えられる
+- 初回ロード量の見積り: 天体暦 `*.se1` 2.0MB + `sweph.wasm` 484KB +
+  `places.json` 251KB + シンボルフォント 145KB + CanvasKit ≒ 5MB
+
+### タスク
+
+- [ ] `D-21`（Web でのデータ保存方式と前提の扱い）の回答を得る
+- [ ] 一般公開する場合、Swiss Ephemeris（AGPL-3.0）の条件を確認する
+      （`D-21` の注記。手元で `flutter run -d chrome` するだけなら不要）
+- [ ] `flutter create --platforms=web .` で `web/` を生成する
+- [ ] `SwephEphemerisGateway` の初期化を `kIsWeb` で分岐する（`epheFilesPath` を渡さない）
+- [ ] Web 用の永続化実装を足し、`storageDirectoryProvider` から `Directory` 依存を外す
+- [ ] 層境界テストの `_forbiddenImports` に `core` / `domain` / `application` の
+      `dart:io` 禁止を足す（Web で壊れる import を機械的に止める）
+- [ ] Chrome 上で天体位置を `reference_ephemeris.json` と照合する
+- [ ] 広い画面とマウス操作への UI 調整（現状はスマートフォン前提）
+
+### 完了条件
+
+- **Chrome 上の計算結果が `test/fixtures/reference_ephemeris.json` と
+  Android 実機と同じ許容誤差で一致する。** sweph の CHANGELOG に
+  「fixing int type to int32 for web compatibility」とあり、WASM 版は
+  native と型の扱いが違う。**一致すると仮定してはいけない項目**
+- 天体暦ファイルの読み込みに成功している（Moshier 近似へ落ちていない）。
+  `EphemerisEngineInfo` の検証が Web でも通ること
+- 出生情報・表示設定がブラウザを閉じても復元される
+- `flutter analyze` 警告ゼロ、`flutter test` 全通過（ホスト側テストは Web 対応で壊れない）
+
+### 要判断
+
+`D-21`
+
+### 副産物
+
+Web で実エンジンが動くなら、`flutter drive -d chrome` + chromedriver で
+**Android 実機なしに実エンジンを検証できる**経路が増える。
+現在は Windows デスクトップビルドを対象外にしているため
+（CLAUDE.md の「既知の環境上の制約」）、実エンジンの検証に接続デバイスが必要。
+ただしこれは上の完了条件（Web の計算結果が実機と一致すること）が
+確認できた後にしか成り立たない。**Web を実機の代わりの検証基盤として
+先に信用してはいけない。**
+
+---
+
 ## ループ運用
 
 ループで回す場合の手順。**1 イテレーション = 1 タスク**（上のチェックボックス 1 個）。
@@ -364,8 +446,8 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 2. 該当 Phase の節を読み、未チェックの先頭タスクを取る
 3. その Phase の「要判断」を [decisions.md](decisions.md) で確認する
 4. **未回答の判断がそのタスクに関わる場合、実装せず停止して報告する**
-   （2026-10-06 時点で `D-01`〜`D-17` は全件回答済み。
-   新しい判断が必要になったら `D-18` 以降として追記し、回答を得るまで停止する）
+   （2026-10-11 時点で `D-01`〜`D-20` は全件回答済み。未回答は Phase 9（候補）の `D-21` だけ。
+   新しい判断が必要になったら `D-22` 以降として追記し、回答を得るまで停止する）
 5. 数値・角度・式が必要なら `astrology-reference` skill を読む
 
 ### イテレーションの終了時
@@ -384,6 +466,8 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 - **外部照合の転記** — 外部サイトの目視が必要なので人の作業
 - **層境界テストの禁止リストを外す必要が生じたとき**
 - **Phase の順序を飛ばす判断**
+- **Phase 9（候補）へ着手する判断** — 初回要件に無い追加 Phase なので、
+  Phase 8 が終わってもループの中で始めない
 
 ### 進捗の更新以外でこのファイルを書き換えないこと
 

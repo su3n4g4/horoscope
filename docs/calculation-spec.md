@@ -3,9 +3,8 @@
 本ドキュメントは「天体位置・ハウス・アングルをどう算出しているか」の技術構成をまとめる。
 占星術的な解釈（意味づけ）は対象外。実装済みの範囲は [CLAUDE.md](../CLAUDE.md) の優先順位・絶対に守ることに従う。
 
-**現在の状態（Phase 0）**: 天文計算エンジンへのポートと、時刻・角度まわりの基盤のみ実装済み。
-アスペクト計算・チャート全体のドメインモデル・AI 出力形式は未実装（[roadmap.md](roadmap.md) を参照）。
-このドキュメントでは実装済みの部分と未実装の部分を明示して区別する。
+**進捗・現在地はここに書かない** → [roadmap.md](roadmap.md) が唯一の記録。
+このドキュメントは「実装されている算出の仕組みがどうなっているか」だけを述べる。
 
 ## 1. 全体構成
 
@@ -42,7 +41,7 @@
 - 端末のローカルタイムゾーンや固定オフセットは一切使わない。`timezone` パッケージ
   （tzdata）が歴史的なオフセット変更（例: 1948〜1951 年の日本の夏時間）も含めて解決する。
 - DST 切り替えにより時刻が「存在しない」「二重に存在する」場合は `ResolvedInstant.isAmbiguous`
-  で警告可能にしている（Phase 0 時点では警告表示への配線は未実装）。
+  で警告可能にしている（入力画面とチャート画面の両方に警告を出し、自動補正はしない）。
 - `localWallClock` に `isUtc == true` の `DateTime` を渡すと例外になる（誤用防止）。
 
 ### 2.2 UTC → ユリウス日（[lib/core/julian_day.dart](../lib/core/julian_day.dart)）
@@ -52,9 +51,58 @@
 - グレゴリオ暦のみ対応（MVP は現代の出生日を扱う個人用途のため、1582-10-15 以前のユリウス暦日付は対象外）。
 - `JulianDay.fromUtc()` は `isUtc == true` の `DateTime` のみ受け付ける。
 
-## 3. 天文計算エンジンへのポート
+## 3. 計算エンジンとポート
 
-### 3.1 `EphemerisGateway`（[lib/domain/ephemeris/ephemeris_gateway.dart](../lib/domain/ephemeris/ephemeris_gateway.dart)）
+### 3.1 Swiss Ephemeris とは何か
+
+このアプリの天体位置の数値をすべて出している天文計算ライブラリ。
+スイスの **Astrodienst AG**（astro.com の運営元、Dieter Koch と Alois Treindl による）が開発している。
+占星術ソフトの事実上の標準エンジン。
+
+| 項目 | 内容 |
+| --- | --- |
+| 本体バージョン | **2.10.3**（`sweph: 3.2.1+2.10.3` のビルド番号部分が本体版を指す） |
+| 元データ | NASA JPL の惑星暦 **DE431** を独自形式（`.se1`）へ圧縮したもの |
+| 計算範囲（本体の能力） | 紀元前 13201 年〜西暦 17191 年 |
+| 計算範囲（同梱ファイル） | **西暦 1800〜2400 年**（`*_18.se1`） |
+| ライセンス | **AGPL-3.0**（または Astrodienst の有償プロフェッショナルライセンス）→ [architecture.md の 3 章](architecture.md#3-技術選定と依存パッケージ) |
+
+「エフェメリス（ephemeris / 天体暦）」は本来、天体の位置を時刻ごとに並べた表を指す。
+Swiss Ephemeris はその表を引く代わりに、**ユリウス日を渡すと黄経・黄緯・距離・速度を返す**
+ライブラリとして振る舞う。提供するのは天体位置・ハウス分割・恒星・日月食・出没時刻・
+サイデリアル座標（アヤナムシャ）などで、**占星術的な解釈は一切行わない。**
+「ある瞬間の太陽の黄経はいくつか」に答えるまでがこのライブラリの責務で、その意味づけは対象外。
+CLAUDE.md の「解釈をアプリにも LLM にも行わせない」という前提と、ライブラリの性格が一致している。
+
+#### 3 つの計算モードのうち 1 つだけを使う
+
+Swiss Ephemeris は精度と依存ファイルの異なる 3 モードを持つ。
+
+| モード | フラグ | 内容 |
+| --- | --- | --- |
+| Swiss Ephemeris | `SEFLG_SWIEPH` | 同梱の圧縮天体暦（`.se1`）を読む。**本アプリが使うのはこれだけ** |
+| JPL | `SEFLG_JPLEPH` | JPL の元ファイルを直接読む。元ファイルが巨大でアプリに同梱できないため使わない |
+| Moshier | `SEFLG_MOSEPH` | 解析近似。ファイル不要だが精度が落ち、**小惑星を計算できない** |
+
+公式ドキュメントは、圧縮天体暦の DE431 に対する誤差を 0.001 秒角程度、
+Moshier 近似の誤差を惑星で 1 秒角程度としている。
+占星術で読む単位（1 分角 = 60 秒角）に対しては前者は桁違いに細かく、後者でも
+表示上は気づきにくい。**これが 3.4 のフォールバック検出を必要にしている理由**で、
+「数値がそれらしいこと」では正常性を判断できない。
+
+なお**上記の精度の数値は公式ドキュメントの記述であり、このプロジェクトで検証した値ではない。**
+実際に検証しているのは「このアプリがエンジンを正しく呼べているか」で、手段は 9 章にある。
+
+#### astro.com との一致はエンジンの検証にならない
+
+astro.com は Astrodienst のサイトであり、**中身は同じ Swiss Ephemeris**。
+同じエンジンに同じ質問をしているので、一致しても
+「呼び出し方（フラグ・時刻系・座標系）が正しい」ことの確認にとどまる。
+天体暦そのものの裏取りには JPL Horizons のような独立系統が必要。
+詳細は [external-verification.md](external-verification.md) の照合ソースの分類
+（`swephBased` / 独立系統）。
+
+### 3.2 `EphemerisGateway`（[lib/domain/ephemeris/ephemeris_gateway.dart](../lib/domain/ephemeris/ephemeris_gateway.dart)）
 
 ドメイン層が定義する抽象インターフェース。domain 以上の層はこのインターフェースだけを知り、
 Swiss Ephemeris 固有の型・定数・例外を一切知らない。
@@ -107,7 +155,7 @@ MVP の既定はトロピカル。
 **`EphemerisException`**: エンジン未初期化・計算失敗時の唯一の例外型。原因（`cause`）を必ず保持し、
 `toString()` に含める。
 
-### 3.2 `SwephEphemerisGateway`（[lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart](../lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart)）
+### 3.3 `SwephEphemerisGateway`（[lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart](../lib/infrastructure/ephemeris/sweph_ephemeris_gateway.dart)）
 
 `package:sweph`（Swiss Ephemeris 2.10.3 の FFI バインディング）を使う唯一の実装。
 
@@ -124,7 +172,7 @@ MVP の既定はトロピカル。
   0 始まりへシフトする。`ascmc` 配列のインデックス（ASC=0, MC=1, ARMC=2, Vertex=3,
   Equatorial ASC=4）は Swiss Ephemeris の定義に基づく固定値。
 
-### 3.3 天体暦ファイルとフォールバックの検出
+### 3.4 天体暦ファイルとフォールバックの検出
 
 `sweph` パッケージが同梱する天体暦ファイル（西暦 1800〜2400 年をカバー）。
 
@@ -184,21 +232,14 @@ MVP の既定はトロピカル。
   （[lib/application/ephemeris_providers.dart](../lib/application/ephemeris_providers.dart)）。
   表示フィルタや選択状態を変えても計算結果を破棄しない、という CLAUDE.md の方針をここで体現している。
 
-## 8. 未実装（Phase 0 時点）
+## 8. 数値・式をこのドキュメントに先取りして書かない
 
-以下は [roadmap.md](roadmap.md) の Phase 構成に含まれるが、まだコードが存在しない。仕様として先取りして
-数値や式をここに書くことはしない（CLAUDE.md の「占星術の流派を勝手に決めない」「天体位置の数値を
-推測で書かない」に反するため）。
+未実装の Phase の仕様を、数値や式の形でここに書くことはしない
+（CLAUDE.md の「占星術の流派を勝手に決めない」「天体位置の数値を推測で書かない」に反するため）。
+どこまで実装されているかは [roadmap.md](roadmap.md) を見る。
 
-- アスペクト計算（角度・オーブ・流派の切り替え）
-- チャート全体のドメインモデル（ネイタル／セカンダリー・プログレス／トランジット）
-- Part of Fortune 等の感受点の算出式
-- サイン境界判定・度数表示
-- AI へ渡す出力形式（JSON スキーマ）
-- 出生データの永続化
-- UI（チャートホイール描画、天体一覧、設定画面）
-
-これらの角度・式・オーブ既定値は `astrology-reference` skill に集約されている。実装時はそこを参照する。
+アスペクトの角度・オーブ既定値・感受点の式は `astrology-reference` skill に集約されている。
+実装時も参照時もそこを見る。
 
 モデルと計算責務の**構造**の設計は [domain-model.md](domain-model.md)、
 AI 出力の**スキーマ**は [ai-export-spec.md](ai-export-spec.md) にある。
