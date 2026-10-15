@@ -33,9 +33,10 @@ class PointCalculator {
   final HouseCalculator _houseCalculator;
 
   /// 主要 10 天体。宣言順に並べて出力を安定させる。
-  static final List<EphemerisBody> majorPlanets = List<EphemerisBody>.unmodifiable(
-    EphemerisBody.values.where(PlanetPosition.majorPlanets.contains),
-  );
+  static final List<EphemerisBody> majorPlanets =
+      List<EphemerisBody>.unmodifiable(
+        EphemerisBody.values.where(PlanetPosition.majorPlanets.contains),
+      );
 
   /// エンジンが直接返すアングル。
   ///
@@ -89,11 +90,27 @@ class PointCalculator {
   /// 6 アングルを組み立てる。
   ///
   /// エンジンが返す 3 点と、それぞれの 180° 反対を交互に並べる。
+  ///
+  /// [definitionalHouses] を false にすると、ASC / MC / DSC / IC の
+  /// **定義上のハウス番号（1 / 10 / 7 / 4）を使わず**、[cusps] での在室判定に
+  /// 回す。ASC が第 1 ハウスの起点なのは「自分のチャートの中」の話であって、
+  /// **他のチャートのハウスへ重ねたアングルはどこにでも来る**
+  /// （ネイタルのハウスで読むトランジットの ASC など。`D-02`・`D-22`）。
   List<AnglePosition> angles({
     required EphemerisHouses houses,
     required List<HouseCusp> cusps,
     required HouseSystem houseSystem,
+    bool definitionalHouses = true,
   }) {
+    int houseOf(AngleKind kind, double longitude) => definitionalHouses
+        ? _houseCalculator.houseOfAngle(
+            kind: kind,
+            longitude: longitude,
+            cusps: cusps,
+            system: houseSystem,
+          )
+        : _houseCalculator.houseOf(longitude, cusps);
+
     final result = <AnglePosition>[];
 
     for (final kind in engineAngles) {
@@ -107,12 +124,8 @@ class PointCalculator {
       final source = AnglePosition(
         kind: kind,
         longitude: longitude,
-        house: _houseCalculator.houseOfAngle(
-          kind: kind,
-          longitude: longitude,
-          cusps: cusps,
-          system: houseSystem,
-        ),
+        house: houseOf(kind, longitude),
+        definitionalHouse: definitionalHouses,
       );
       result.add(source);
 
@@ -120,12 +133,8 @@ class PointCalculator {
       result.add(
         AnglePosition.oppositeOf(
           source,
-          house: _houseCalculator.houseOfAngle(
-            kind: oppositeKind,
-            longitude: source.longitude + halfCircleDegrees,
-            cusps: cusps,
-            system: houseSystem,
-          ),
+          house: houseOf(oppositeKind, source.longitude + halfCircleDegrees),
+          definitionalHouse: definitionalHouses,
         ),
       );
     }
@@ -198,8 +207,10 @@ class PointCalculator {
           longitude: _require(positions, type.body).longitude,
           latitude: _require(positions, type.body).latitude,
           distanceAu: _require(positions, type.body).distanceAu,
-          longitudeSpeedPerDay:
-              _require(positions, type.body).longitudeSpeedPerDay,
+          longitudeSpeedPerDay: _require(
+            positions,
+            type.body,
+          ).longitudeSpeedPerDay,
           house: _houseCalculator.houseOf(
             _require(positions, type.body).longitude,
             cusps,

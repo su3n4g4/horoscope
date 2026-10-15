@@ -16,6 +16,11 @@
 /// **ハウスは出生地の緯度・経度で分割する。** 対象日時だけが動き、地点は
 /// ネイタルと同じ（[ChartAssembler] のコメント参照）。
 ///
+/// **在室ハウスはネイタルのカスプで判定する**（docs/decisions.md の `D-22`）。
+/// 「トランジット土星がネイタルの第 7 ハウスを通過中」という読み方に合わせる
+/// ため。トランジット自身のカスプも `cusps` に残してあるので、後から
+/// その瞬間のハウス分割を見ることはできる。
+///
 /// ネイタルを渡すと、その間のクロスチャートアスペクトも載せる。
 /// 計算自体は 2 枚のチャートを引数に取る [CrossChartAspectCalculator] が行い、
 /// **ネイタルが内側・トランジットが外側**（チャート上の描き方と同じ向き）。
@@ -42,9 +47,9 @@ class TransitChartCalculator {
     required EphemerisGateway gateway,
     HouseCalculator houseCalculator = const HouseCalculator(),
     PointCalculator pointCalculator = const PointCalculator(),
-  })  : _gateway = gateway,
-        _houseCalculator = houseCalculator,
-        _pointCalculator = pointCalculator;
+  }) : _gateway = gateway,
+       _houseCalculator = houseCalculator,
+       _pointCalculator = pointCalculator;
 
   final EphemerisGateway _gateway;
   final HouseCalculator _houseCalculator;
@@ -102,23 +107,27 @@ class TransitChartCalculator {
 
     final effectiveOrbProfile = orbProfile ?? OrbProfile.transitDefaults();
 
-    final transit = await ChartAssembler(
-      gateway: _gateway,
-      houseCalculator: _houseCalculator,
-      pointCalculator: _pointCalculator,
-    ).assemble(
-      chartType: ChartType.transit,
-      birthData: birthData,
-      julianDay: JulianDay.fromUtc(targetUtc),
-      targetDateTime: targetUtc,
-      houseSystem: houseSystem,
-      nodeType: nodeType,
-      lilithType: lilithType,
-      partOfFortuneFormula: partOfFortuneFormula,
-      zodiac: zodiac,
-      orbProfile: effectiveOrbProfile,
-      aspectTypes: aspectTypes,
-    );
+    final transit =
+        await ChartAssembler(
+          gateway: _gateway,
+          houseCalculator: _houseCalculator,
+          pointCalculator: _pointCalculator,
+        ).assemble(
+          chartType: ChartType.transit,
+          birthData: birthData,
+          julianDay: JulianDay.fromUtc(targetUtc),
+          targetDateTime: targetUtc,
+          // **在室ハウスはネイタルのカスプで判定する**（`D-22`）。
+          // ネイタルを渡していなければ自分自身のカスプで判定するしかない。
+          houseReferenceChart: natalChart,
+          houseSystem: houseSystem,
+          nodeType: nodeType,
+          lilithType: lilithType,
+          partOfFortuneFormula: partOfFortuneFormula,
+          zodiac: zodiac,
+          orbProfile: effectiveOrbProfile,
+          aspectTypes: aspectTypes,
+        );
 
     if (natalChart == null) return transit;
 

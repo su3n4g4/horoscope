@@ -15,6 +15,7 @@ import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
 import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
+import 'package:horoscope/domain/calculation/house_calculator.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/model/aspect_category.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
@@ -41,28 +42,28 @@ SyntheticEphemerisGateway buildGateway() {
 }
 
 BirthData buildBirthData() => BirthData(
-      id: 'self',
-      name: 'テスト',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'テスト',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 /// DST の切替にかかる出生時刻。
 ///
 /// 米国東部の 2026-03-08 02:30 は存在しない（02:00 → 03:00）。
 /// tzdata に基づく事実で、占星術上の判断ではない。
 BirthData buildAmbiguousBirthData() => BirthData(
-      id: 'self',
-      name: 'テスト',
-      localWallClock: DateTime(2026, 3, 8, 2, 30),
-      timeZoneId: 'America/New_York',
-      placeName: 'New York',
-      latitude: 40.7,
-      longitude: -74.0,
-    );
+  id: 'self',
+  name: 'テスト',
+  localWallClock: DateTime(2026, 3, 8, 2, 30),
+  timeZoneId: 'America/New_York',
+  placeName: 'New York',
+  latitude: 40.7,
+  longitude: -74.0,
+);
 
 /// テスト中の「現在日時」。日付が変わっても結果が動かないように固定する。
 ///
@@ -133,8 +134,10 @@ void main() {
 
   group('チャート種別の切替', () {
     testWidgets('トランジットを選ぶと二重円になる', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
@@ -160,8 +163,10 @@ void main() {
     });
 
     testWidgets('トランジットへ切り替えてもネイタルは計算し直さない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final before = await container.read(natalChartProvider.future);
 
       await tester.tap(find.text('トランジット'));
@@ -171,8 +176,10 @@ void main() {
     });
 
     testWidgets('二重円ではクロスチャートアスペクトを線にする', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
@@ -180,7 +187,9 @@ void main() {
       // 円に引く線はクロスチャートぶん。ネイタルどうしの線は出さない。
       expect(container.read(visibleCrossChartAspectsProvider), isNotEmpty);
       expect(
-        container.read(visibleCrossChartAspectsProvider).every(
+        container
+            .read(visibleCrossChartAspectsProvider)
+            .every(
               (aspect) =>
                   aspect.from.chartType == ChartType.natal &&
                   aspect.to.chartType == ChartType.transit,
@@ -200,16 +209,19 @@ void main() {
     });
 
     testWidgets('トランジットの天体を選ぶと外側のチャートの要約が出る', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
 
       final transit = await container.read(transitChartProvider.future);
       final sun = transit!.planetOf(EphemerisBody.sun)!;
-      container.read(selectedChartPointProvider.notifier).state =
-          sun.refIn(ChartType.transit);
+      container.read(selectedChartPointProvider.notifier).state = sun.refIn(
+        ChartType.transit,
+      );
       await tester.pumpAndSettle();
 
       // 相手はネイタル側なので、見出しもそう書く。
@@ -218,15 +230,61 @@ void main() {
       expect(find.text('関連アスペクト'), findsNothing);
       expect(find.text('関連アスペクトなし'), findsNothing);
     });
+
+    testWidgets('トランジットの天体の要約はネイタルのハウスで書く（D-22）', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+
+      final natal = await container.read(natalChartProvider.future);
+      final transit = await container.read(transitChartProvider.future);
+      final sun = transit!.planetOf(EphemerisBody.sun)!;
+      container.read(selectedChartPointProvider.notifier).state = sun.refIn(
+        ChartType.transit,
+      );
+      await tester.pumpAndSettle();
+
+      // 円に描いてあるハウスはネイタルのものなので、番号もそれに揃える。
+      // どちらのハウスかを書かないと、トランジット自身のハウスと読み違える。
+      final house = const HouseCalculator().houseOf(
+        sun.longitude,
+        natal!.cusps,
+      );
+      expect(sun.house, house);
+      expect(find.textContaining('ネイタルの第$houseハウス'), findsOneWidget);
+    });
+
+    testWidgets('ネイタルの天体の要約にはチャート名を付けない', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+      final natal = await container.read(natalChartProvider.future);
+      final sun = natal!.planetOf(EphemerisBody.sun)!;
+      container.read(selectedChartPointProvider.notifier).state = sun.refIn(
+        ChartType.natal,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('第${sun.house}ハウス'), findsOneWidget);
+      expect(find.textContaining('ネイタルの第'), findsNothing);
+    });
   });
 
   group('種別をまたぐ選択状態', () {
     testWidgets('種別を切り替えると選択が解除される', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final chart = await container.read(natalChartProvider.future);
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
       expect(find.byTooltip('選択を解除'), findsOneWidget);
 
@@ -236,18 +294,23 @@ void main() {
       // 参照は種別ごとなので持ち越せない。
       expect(container.read(selectedChartPointProvider), isNull);
       // 計算結果は捨てない。
-      expect((await container.read(natalChartProvider.future))!.points,
-          isNotEmpty);
+      expect(
+        (await container.read(natalChartProvider.future))!.points,
+        isNotEmpty,
+      );
     });
 
     testWidgets('種別の食い違う選択では要約を出さない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final chart = await container.read(natalChartProvider.future);
 
       // ネイタル表示のままトランジットの参照を差し込む（異常系）。
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.transit);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.transit);
       await tester.pumpAndSettle();
 
       // ネイタルの度数をトランジットの選択として出さない。
@@ -255,29 +318,32 @@ void main() {
     });
 
     testWidgets('同一チャートの関連アスペクトにクロスチャートを混ぜない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
       expect(container.read(visibleCrossChartAspectsProvider), isNotEmpty);
 
       final chart = await container.read(natalChartProvider.future);
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
       // 見出しを分けて出すので、同一チャートぶんには混ざらない。
       expect(
-        container.read(selectedPointAspectsProvider).every(
-              (aspect) => !aspect.isCrossChart,
-            ),
+        container
+            .read(selectedPointAspectsProvider)
+            .every((aspect) => !aspect.isCrossChart),
         isTrue,
       );
       expect(
-        container.read(selectedPointCrossChartAspectsProvider).every(
-              (aspect) => aspect.isCrossChart,
-            ),
+        container
+            .read(selectedPointCrossChartAspectsProvider)
+            .every((aspect) => aspect.isCrossChart),
         isTrue,
       );
     });
@@ -285,8 +351,10 @@ void main() {
 
   group('アスペクト一覧のトランジット', () {
     testWidgets('ネイタル表示では出さない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('アスペクト'));
       await tester.pumpAndSettle();
@@ -297,8 +365,10 @@ void main() {
     });
 
     testWidgets('トランジット表示では既定で並ぶ', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
@@ -311,17 +381,20 @@ void main() {
       expect(find.textContaining('トランジットとのアスペクト'), findsWidgets);
 
       // 件数はネイタルぶんとトランジットぶんの合計。
-      final listed = container.read(listedAspectsProvider).length +
+      final listed =
+          container.read(listedAspectsProvider).length +
           container.read(listedCrossChartAspectsProvider).length;
       final total =
           (await container.read(natalChartProvider.future))!.aspects.length +
-              container.read(crossChartAspectsProvider).length;
+          container.read(crossChartAspectsProvider).length;
       expect(find.text('$listed / $total 件'), findsOneWidget);
     });
 
     testWidgets('切るとネイタルぶんだけになる', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
@@ -340,30 +413,36 @@ void main() {
     });
 
     testWidgets('一覧のカテゴリ絞り込みはトランジットぶんにも効く', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('アスペクト'));
       await tester.pumpAndSettle();
 
-      container.read(aspectListFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(<AspectCategory>[AspectCategory.major]);
+      container
+          .read(aspectListFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(<AspectCategory>[
+        AspectCategory.major,
+      ]);
       await tester.pumpAndSettle();
 
       expect(
-        container.read(listedCrossChartAspectsProvider).every(
-              (aspect) => aspect.category == AspectCategory.major,
-            ),
+        container
+            .read(listedCrossChartAspectsProvider)
+            .every((aspect) => aspect.category == AspectCategory.major),
         isTrue,
       );
     });
 
     testWidgets('トランジットぶんもカテゴリ順・オーブ順に並ぶ（D-19）', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
@@ -371,23 +450,27 @@ void main() {
       await tester.pumpAndSettle();
 
       final listed = container.read(listedCrossChartAspectsProvider);
-      final priorities =
-          listed.map((aspect) => aspect.category.priority).toList();
+      final priorities = listed
+          .map((aspect) => aspect.category.priority)
+          .toList();
       expect(priorities, orderedEquals(<int>[...priorities]..sort()));
     });
   });
 
   group('トランジットとのアスペクト', () {
     testWidgets('トランジット表示でネイタルの天体を選ぶと出る', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final chart = await container.read(natalChartProvider.future);
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
 
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
       expect(
@@ -400,12 +483,15 @@ void main() {
     });
 
     testWidgets('ネイタル表示では出さない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final chart = await container.read(natalChartProvider.future);
 
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
       // ネイタルを見ているときはトランジットを混ぜない。
@@ -416,8 +502,10 @@ void main() {
     });
 
     testWidgets('アスペクトが多くても要約は円の領域を圧迫しない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       // 全カテゴリ・全感受点にして関連アスペクトを最大まで増やす。
       container.read(pointDisplayFilterProvider.notifier).state =
@@ -427,13 +515,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final chart = await container.read(natalChartProvider.future);
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
       // 件数が増えても高さは上限で止まる（はみ出すとテストが例外を拾う）。
-      expect(container.read(selectedPointAspectsProvider).length,
-          greaterThan(5));
+      expect(
+        container.read(selectedPointAspectsProvider).length,
+        greaterThan(5),
+      );
       final box = tester.getRect(find.byType(PointSummarySheet));
       expect(box.height, lessThanOrEqualTo(PointSummarySheet.maxHeight));
       // 円も残っている。
@@ -441,13 +532,16 @@ void main() {
     });
 
     testWidgets('対象日時を動かすと相手も変わる', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
       final chart = await container.read(natalChartProvider.future);
-      container.read(selectedChartPointProvider.notifier).state =
-          chart!.planetOf(EphemerisBody.sun)!.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = chart!
+          .planetOf(EphemerisBody.sun)!
+          .refIn(ChartType.natal);
       await tester.pumpAndSettle();
 
       final before = container.read(selectedPointCrossChartAspectsProvider);
@@ -464,8 +558,10 @@ void main() {
     });
 
     testWidgets('選択を外すと出さない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       expect(container.read(selectedPointCrossChartAspectsProvider), isEmpty);
       expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
@@ -475,8 +571,10 @@ void main() {
   group('対象日時の操作', () {
     /// トランジット表示にしてから操作する。
     Future<ProviderContainer> pumpTransit(WidgetTester tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
       return container;
@@ -538,8 +636,14 @@ void main() {
       await tester.pumpAndSettle();
 
       final transitAfter = await container.read(transitChartProvider.future);
-      expect(transitAfter!.targetDateTime, isNot(transitBefore!.targetDateTime));
-      expect(await container.read(natalChartProvider.future), same(natalBefore));
+      expect(
+        transitAfter!.targetDateTime,
+        isNot(transitBefore!.targetDateTime),
+      );
+      expect(
+        await container.read(natalChartProvider.future),
+        same(natalBefore),
+      );
     });
 
     testWidgets('ネイタル表示では日付操作を出さない', (tester) async {
@@ -552,13 +656,16 @@ void main() {
 
   group('選択状態', () {
     testWidgets('選ぶと要約が出て、閉じると消える', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final chart = await container.read(natalChartProvider.future);
       final sun = chart!.planetOf(EphemerisBody.sun)!;
 
-      container.read(selectedChartPointProvider.notifier).state =
-          sun.refIn(ChartType.natal);
+      container.read(selectedChartPointProvider.notifier).state = sun.refIn(
+        ChartType.natal,
+      );
       await tester.pumpAndSettle();
       expect(find.text('関連アスペクト'), findsWidgets);
 
@@ -576,11 +683,14 @@ void main() {
 
   group('表示フィルタの Bottom Sheet', () {
     testWidgets('切り替えると即時に反映され、計算結果は減らない', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
       final before = container.read(visiblePointsProvider).length;
-      final calculated =
-          (await container.read(natalChartProvider.future))!.points.length;
+      final calculated = (await container.read(
+        natalChartProvider.future,
+      ))!.points.length;
 
       await tester.tap(find.text('表示'));
       await tester.pumpAndSettle();
@@ -590,7 +700,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        container.read(pointDisplayFilterProvider)
+        container
+            .read(pointDisplayFilterProvider)
             .allowsGroup(ChartPointGroup.chiron),
         isTrue,
       );
@@ -604,22 +715,27 @@ void main() {
 
   group('アスペクト一覧の Bottom Sheet', () {
     testWidgets('開くと件数と行が出る', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('アスペクト'));
       await tester.pumpAndSettle();
 
       // ネイタル表示なのでネイタルぶんだけ。
       final listed = container.read(listedAspectsProvider).length;
-      final total =
-          (await container.read(natalChartProvider.future))!.aspects.length;
+      final total = (await container.read(
+        natalChartProvider.future,
+      ))!.aspects.length;
       expect(find.text('$listed / $total 件'), findsOneWidget);
     });
 
     testWidgets('「円に表示中の天体だけ」を切ると件数が増える（D-20）', (tester) async {
-      final container =
-          await pumpChartPage(tester, birthData: buildBirthData());
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('アスペクト'));
       await tester.pumpAndSettle();

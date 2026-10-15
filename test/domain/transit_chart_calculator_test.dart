@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/core/angle.dart';
 import 'package:horoscope/core/julian_day.dart';
 import 'package:horoscope/core/time_zone.dart';
+import 'package:horoscope/domain/calculation/house_calculator.dart';
 import 'package:horoscope/domain/calculation/natal_chart_calculator.dart';
 import 'package:horoscope/domain/calculation/point_calculator.dart';
 import 'package:horoscope/domain/calculation/transit_chart_calculator.dart';
@@ -182,18 +183,15 @@ void main() {
       // ので、出生地で分割していることがここで固定される。
       final elsewhere = birthData.copyWith(latitude: 0.0, longitude: 0.0);
       expect(
-        () => calculator.calculate(
-          birthData: elsewhere,
-          targetUtc: targetUtc,
-        ),
+        () => calculator.calculate(birthData: elsewhere, targetUtc: targetUtc),
         throwsA(isA<Object>()),
       );
     });
 
     test('ネイタルを渡すとクロスチャートアスペクトが載る', () async {
-      final natal = await NatalChartCalculator(gateway: gateway).calculate(
-        birthData: birthData,
-      );
+      final natal = await NatalChartCalculator(
+        gateway: gateway,
+      ).calculate(birthData: birthData);
       final transit = await calculator.calculate(
         birthData: birthData,
         targetUtc: targetUtc,
@@ -202,10 +200,7 @@ void main() {
 
       expect(transit.crossChartAspects, isNotEmpty);
       // 同一チャート内のぶんは混ざらない。
-      expect(
-        transit.aspects.every((aspect) => !aspect.isCrossChart),
-        isTrue,
-      );
+      expect(transit.aspects.every((aspect) => !aspect.isCrossChart), isTrue);
       // from がネイタル、to がトランジット。チャート上の内外と同じ向き。
       expect(
         transit.crossChartAspects.every(
@@ -229,9 +224,9 @@ void main() {
     });
 
     test('クロスチャートアスペクトの分離角が両チャートの黄経と整合する', () async {
-      final natal = await NatalChartCalculator(gateway: gateway).calculate(
-        birthData: birthData,
-      );
+      final natal = await NatalChartCalculator(
+        gateway: gateway,
+      ).calculate(birthData: birthData);
       final transit = await calculator.calculate(
         birthData: birthData,
         targetUtc: targetUtc,
@@ -272,9 +267,9 @@ void main() {
     });
 
     test('別人のネイタルを渡すと例外', () async {
-      final natal = await NatalChartCalculator(gateway: gateway).calculate(
-        birthData: birthData,
-      );
+      final natal = await NatalChartCalculator(
+        gateway: gateway,
+      ).calculate(birthData: birthData);
 
       // 重ねたアスペクトが何の情報なのか分からなくなるので通さない。
       expect(
@@ -288,10 +283,9 @@ void main() {
     });
 
     test('同じ出生情報でもネイタルとは別の瞬間になる', () async {
-      final natal =
-          await NatalChartCalculator(gateway: gateway).calculate(
-        birthData: birthData,
-      );
+      final natal = await NatalChartCalculator(
+        gateway: gateway,
+      ).calculate(birthData: birthData);
       final transit = await calculator.calculate(
         birthData: birthData,
         targetUtc: targetUtc,
@@ -306,6 +300,94 @@ void main() {
       // 計算結果は互いに影響しない。
       expect(natal.chartType, ChartType.natal);
       expect(natal.targetDateTime, isNull);
+    });
+  });
+
+  group('在室ハウスの基準（D-22）', () {
+    late HoroscopeChart natal;
+    late HoroscopeChart transit;
+    const HouseCalculator houses = HouseCalculator();
+
+    setUp(() async {
+      natal = await NatalChartCalculator(
+        gateway: gateway,
+      ).calculate(birthData: birthData);
+      transit = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+        natalChart: natal,
+      );
+    });
+
+    test('ネイタルを基準として記録される', () {
+      expect(transit.houseReference, ChartType.natal);
+      // ネイタル自身は自分のカスプで判定したまま。
+      expect(natal.houseReference, ChartType.natal);
+    });
+
+    test('すべての点がネイタルのカスプで判定されている', () {
+      for (final point in transit.points) {
+        expect(
+          point.house,
+          houses.houseOf(point.longitude, natal.cusps),
+          reason: '${point.id} がネイタルのハウスで判定されていない',
+        );
+      }
+    });
+
+    test('トランジット自身のカスプで判定した番号とは違う', () {
+      // fixture の瞬間ではネイタル ASC とトランジット ASC が離れているので、
+      // 2 つの基準は必ず食い違う。食い違わないなら基準が効いていない。
+      final differing = transit.points.where(
+        (point) =>
+            point.house != houses.houseOf(point.longitude, transit.cusps),
+      );
+      expect(differing, isNotEmpty);
+    });
+
+    test('トランジット自身のカスプは計算結果として残る', () {
+      // 表示に使っていないだけで捨てない（CLAUDE.md）。
+      // 第 1 ハウスのカスプ = そのチャートの ASC。
+      expect(
+        transit.cusps.first.longitude,
+        closeTo(transit.angleOf(AngleKind.ascendant)!.longitude, 1e-9),
+      );
+      expect(
+        transit.cusps.first.longitude,
+        isNot(closeTo(natal.cusps.first.longitude, 1e-6)),
+      );
+    });
+
+    test('ASC は定義上の第 1 ハウスにならない', () {
+      // 「ASC は第 1 ハウスの起点」は自分のチャートの中の話（D-02）。
+      // ネイタルのハウスへ重ねたトランジットの ASC はどこにでも来る。
+      final ascendant = transit.angleOf(AngleKind.ascendant)!;
+      expect(ascendant.house, houses.houseOf(ascendant.longitude, natal.cusps));
+      expect(natal.angleOf(AngleKind.ascendant)!.house, 1);
+    });
+
+    test('MC も同じくネイタルのハウスで判定する', () {
+      final midheaven = transit.angleOf(AngleKind.midheaven)!;
+      expect(midheaven.house, houses.houseOf(midheaven.longitude, natal.cusps));
+      expect(natal.angleOf(AngleKind.midheaven)!.house, 10);
+    });
+
+    test('ネイタルを渡さなければ自分自身のカスプで判定する', () async {
+      final standalone = await calculator.calculate(
+        birthData: birthData,
+        targetUtc: targetUtc,
+      );
+
+      expect(standalone.houseReference, ChartType.transit);
+      for (final point in standalone.points) {
+        expect(
+          point.house,
+          houses.houseOf(point.longitude, standalone.cusps),
+          reason: '${point.id} が自分のカスプで判定されていない',
+        );
+      }
+      // 単独なら ASC は定義どおり第 1 ハウス。
+      expect(standalone.angleOf(AngleKind.ascendant)!.house, 1);
     });
   });
 }

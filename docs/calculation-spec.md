@@ -205,6 +205,15 @@ MVP の既定はトロピカル。
 
 内部 ID: `placidus` `wholeSign` `equal` `koch` `campanus` `regiomontanus` `porphyry`
 
+ハウスの基準地点は、トランジット・プログレスでも**常に `BirthData` の緯度・経度**。
+動くのは対象日時だけ。
+
+**在室ハウスの判定基準は「どのチャートのカスプか」を別に持つ**
+（`HoroscopeChart.houseReference`）。トランジットはネイタルのハウスで読む
+（[decisions.md](decisions.md) の `D-22`）ので、各点の `house` は
+ネイタルのカスプで判定した番号で、そのチャート自身の `cusps` とは基準が違う。
+自分自身のカスプで判定した場合は `houseReference == chartType`。
+
 ## 6. 角度の数学ユーティリティ
 
 [lib/core/angle.dart](../lib/core/angle.dart)。占星術的な意味を持たない純粋な数学関数。

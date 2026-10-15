@@ -17,42 +17,41 @@ import 'package:horoscope/domain/model/house_cusp.dart';
 import 'package:horoscope/domain/settings/house_system.dart';
 
 BirthData buildBirthData() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 JulianDay buildJulianDay() => JulianDay.fromUtc(
-      TimeZoneService.resolve(
-        zoneId: 'Asia/Tokyo',
-        localWallClock: DateTime(1994, 2, 4, 20, 1),
-      ).utc,
-    );
+  TimeZoneService.resolve(
+    zoneId: 'Asia/Tokyo',
+    localWallClock: DateTime(1994, 2, 4, 20, 1),
+  ).utc,
+);
 
 /// 30° 等分の人工カスプ。
 List<HouseCusp> buildCusps() => List<HouseCusp>.generate(
-      houseCount,
-      (index) => HouseCusp(house: index + 1, longitude: index * 30.0),
-      growable: false,
-    );
+  houseCount,
+  (index) => HouseCusp(house: index + 1, longitude: index * 30.0),
+  growable: false,
+);
 
 PlanetPosition buildPlanet(
   EphemerisBody body, {
   double longitude = 15.0,
   int? house = 1,
-}) =>
-    PlanetPosition(
-      body: body,
-      longitude: longitude,
-      latitude: 0.0,
-      distanceAu: 1.0,
-      longitudeSpeedPerDay: 1.0,
-      house: house,
-    );
+}) => PlanetPosition(
+  body: body,
+  longitude: longitude,
+  latitude: 0.0,
+  distanceAu: 1.0,
+  longitudeSpeedPerDay: 1.0,
+  house: house,
+);
 
 HoroscopeChart buildChart({
   ChartType chartType = ChartType.natal,
@@ -62,17 +61,20 @@ HoroscopeChart buildChart({
   HouseSystem houseSystem = HouseSystem.placidus,
   DateTime? targetDateTime,
   DateTime? progressedDateTime,
+  ChartType? houseReference,
 }) {
   return HoroscopeChart(
     chartType: chartType,
     birthData: buildBirthData(),
     julianDay: buildJulianDay(),
-    planets: planets ??
+    planets:
+        planets ??
         <PlanetPosition>[
           buildPlanet(EphemerisBody.sun, longitude: 15.0, house: 1),
           buildPlanet(EphemerisBody.moon, longitude: 45.0, house: 2),
         ],
-    angles: angles ??
+    angles:
+        angles ??
         <AnglePosition>[
           AnglePosition(kind: AngleKind.ascendant, longitude: 0.0),
           AnglePosition(kind: AngleKind.midheaven, longitude: 270.0, house: 10),
@@ -81,6 +83,7 @@ HoroscopeChart buildChart({
     houseSystem: houseSystem,
     targetDateTime: targetDateTime,
     progressedDateTime: progressedDateTime,
+    houseReference: houseReference,
   );
 }
 
@@ -176,6 +179,49 @@ void main() {
     });
   });
 
+  group('在室判定の基準（D-22）', () {
+    test('既定では自分自身のカスプ', () {
+      expect(buildChart().houseReference, ChartType.natal);
+      expect(
+        buildChart(
+          chartType: ChartType.transit,
+          targetDateTime: DateTime.utc(2026, 9, 6, 12),
+        ).houseReference,
+        ChartType.transit,
+      );
+    });
+
+    test('トランジットはネイタルを基準にできる', () {
+      final chart = buildChart(
+        chartType: ChartType.transit,
+        targetDateTime: DateTime.utc(2026, 9, 6, 12),
+        houseReference: ChartType.natal,
+      );
+      expect(chart.houseReference, ChartType.natal);
+      // アスペクトを詰め直しても基準は失われない。
+      expect(chart.withAspects().houseReference, ChartType.natal);
+    });
+
+    test('ネイタルが他のチャートを基準にするのは拒否される', () {
+      // 重ねて読むのはトランジット・プログレスの側。逆向きは取り違え。
+      expect(
+        () => buildChart(houseReference: ChartType.transit),
+        throwsArgumentError,
+      );
+    });
+
+    test('ネイタル以外を基準にするのは拒否される', () {
+      expect(
+        () => buildChart(
+          chartType: ChartType.transit,
+          targetDateTime: DateTime.utc(2026, 9, 6, 12),
+          houseReference: ChartType.progressed,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('重複の検証', () {
     test('同じ天体が 2 件あると拒否される', () {
       expect(
@@ -206,10 +252,12 @@ void main() {
     test('points は天体とアングルをまとめたもの', () {
       final chart = buildChart();
       expect(chart.points, hasLength(4));
-      expect(
-        chart.points.map((point) => point.id).toSet(),
-        {'sun', 'moon', 'ascendant', 'midheaven'},
-      );
+      expect(chart.points.map((point) => point.id).toSet(), {
+        'sun',
+        'moon',
+        'ascendant',
+        'midheaven',
+      });
     });
 
     test('内部 ID で引ける', () {
@@ -221,7 +269,10 @@ void main() {
 
     test('天体とアングルを型のまま引ける', () {
       final chart = buildChart();
-      expect(chart.planetOf(EphemerisBody.moon)?.longitude, closeTo(45.0, 1e-9));
+      expect(
+        chart.planetOf(EphemerisBody.moon)?.longitude,
+        closeTo(45.0, 1e-9),
+      );
       expect(chart.planetOf(EphemerisBody.pluto), isNull);
       expect(chart.angleOf(AngleKind.midheaven)?.house, 10);
       expect(chart.angleOf(AngleKind.vertex), isNull);
@@ -238,10 +289,10 @@ void main() {
     test('在室している感受点を引ける', () {
       final chart = buildChart();
       // 太陽と ASC が第 1 ハウス。
-      expect(
-        chart.pointsInHouse(1).map((point) => point.id).toSet(),
-        {'sun', 'ascendant'},
-      );
+      expect(chart.pointsInHouse(1).map((point) => point.id).toSet(), {
+        'sun',
+        'ascendant',
+      });
       expect(chart.pointsInHouse(2).map((point) => point.id).toSet(), {'moon'});
       expect(chart.pointsInHouse(5), isEmpty);
       expect(() => chart.pointsInHouse(13), throwsArgumentError);

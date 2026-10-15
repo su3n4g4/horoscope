@@ -36,9 +36,9 @@ class ChartAssembler {
     required EphemerisGateway gateway,
     HouseCalculator houseCalculator = const HouseCalculator(),
     PointCalculator pointCalculator = const PointCalculator(),
-  })  : _gateway = gateway,
-        _houseCalculator = houseCalculator,
-        _pointCalculator = pointCalculator;
+  }) : _gateway = gateway,
+       _houseCalculator = houseCalculator,
+       _pointCalculator = pointCalculator;
 
   final EphemerisGateway _gateway;
   final HouseCalculator _houseCalculator;
@@ -48,12 +48,19 @@ class ChartAssembler {
   ///
   /// [targetDateTime] は transit / progressed で必須、natal では null
   /// （[HoroscopeChart] が種別との整合を検証する）。
+  ///
+  /// [houseReferenceChart] を渡すと、各点の**在室ハウスをそのチャートの
+  /// カスプで判定する**。トランジットはネイタルのハウスで読む
+  /// （docs/decisions.md の `D-22`）ので、ネイタルを渡す。
+  /// このチャート自身のカスプは [HoroscopeChart.cusps] に入れたまま残す
+  /// （表示していないという理由で計算結果を捨てない）。
   Future<HoroscopeChart> assemble({
     required ChartType chartType,
     required BirthData birthData,
     required JulianDay julianDay,
     DateTime? targetDateTime,
     DateTime? progressedDateTime,
+    HoroscopeChart? houseReferenceChart,
     required HouseSystem houseSystem,
     required LunarNodeType nodeType,
     required LilithType lilithType,
@@ -77,15 +84,21 @@ class ChartAssembler {
 
     final cusps = _houseCalculator.cuspsFrom(houses);
 
+    // **在室判定の基準。** 自分のカスプとは別にしうる（`D-22`）。
+    final residence = houseReferenceChart?.cusps ?? cusps;
+    final onOwnCusps = houseReferenceChart == null;
+
     // Part of Fortune は ASC・太陽・月から導くので、先に天体とアングルを作る。
     final planets = _pointCalculator.planets(
       positions: positions,
-      cusps: cusps,
+      cusps: residence,
     );
     final angles = _pointCalculator.angles(
       houses: houses,
-      cusps: cusps,
+      cusps: residence,
       houseSystem: houseSystem,
+      // 他のチャートのハウスへ重ねるなら、ASC = 第 1 ハウスは成り立たない。
+      definitionalHouses: onOwnCusps,
     );
 
     final chart = HoroscopeChart(
@@ -98,12 +111,12 @@ class ChartAssembler {
       angles: angles,
       nodes: _pointCalculator.nodes(
         positions: positions,
-        cusps: cusps,
+        cusps: residence,
         nodeType: nodeType,
       ),
       lilith: _pointCalculator.lilith(
         positions: positions,
-        cusps: cusps,
+        cusps: residence,
         lilithType: lilithType,
       ),
       // 同じ式をその瞬間の ASC・太陽・月へ当てるだけの機械的な計算。
@@ -111,17 +124,18 @@ class ChartAssembler {
       partOfFortune: _pointCalculator.partOfFortune(
         angles: angles,
         planets: planets,
-        cusps: cusps,
+        cusps: residence,
         formula: partOfFortuneFormula,
       ),
-      chiron: _pointCalculator.chiron(positions: positions, cusps: cusps),
+      chiron: _pointCalculator.chiron(positions: positions, cusps: residence),
       asteroids: _pointCalculator.asteroids(
         positions: positions,
-        cusps: cusps,
+        cusps: residence,
       ),
       cusps: cusps,
       houseSystem: houseSystem,
       zodiac: zodiac,
+      houseReference: houseReferenceChart?.chartType,
     );
 
     // アスペクトの計算にはチャート自身が要るので、点を組み立ててから計算して

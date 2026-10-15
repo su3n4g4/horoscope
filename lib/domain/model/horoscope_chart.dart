@@ -43,8 +43,10 @@ class HoroscopeChart {
     this.zodiac = Zodiac.tropical,
     this.targetDateTime,
     this.progressedDateTime,
-  }) {
+    ChartType? houseReference,
+  }) : _houseReference = houseReference {
     _requireCusps(cusps);
+    _requireHouseReference(houseReference, chartType);
     _requireNoDuplicateBodies(planets);
     _requireNoDuplicateAngles(angles);
     _requireNoDuplicateNodes(nodes);
@@ -139,8 +141,23 @@ class HoroscopeChart {
   /// ネイタル単独では空。トランジットやプログレスと重ねたときに入る。
   final List<Aspect> crossChartAspects;
 
-  /// 第 1〜12 ハウスのカスプ。
+  /// 第 1〜12 ハウスのカスプ。**このチャート自身の瞬間のもの。**
+  ///
+  /// 各点の `house` がこのカスプで判定されているとは限らない。
+  /// 判定の基準は [houseReference] を見る。
   final List<HouseCusp> cusps;
+
+  /// 各点の `house` を**どのチャートのカスプで判定したか**。
+  ///
+  /// トランジットは**ネイタルのハウスで読む**（docs/decisions.md の `D-22`）ため、
+  /// トランジットの点の `house` はネイタルのカスプで判定した番号になり、
+  /// このチャート自身の [cusps] とは基準が違う。
+  ///
+  /// **番号だけでは後から解釈できない**ので、ハウス方式や座標系と同じように
+  /// 計算結果へ同梱する。自分自身のカスプで判定した場合は [chartType] と同じ。
+  ChartType get houseReference => _houseReference ?? chartType;
+
+  final ChartType? _houseReference;
 
   /// 使用したハウス方式。
   final HouseSystem houseSystem;
@@ -153,14 +170,14 @@ class HoroscopeChart {
   /// 在室ハウスの集計やアスペクト計算の対象はここから取る。
   /// 新しい種類が増えたらここに足せば、呼び出し側は変えなくて済む。
   Iterable<ChartPoint> get points => <ChartPoint>[
-        ...planets,
-        ...angles,
-        ...nodes,
-        ?lilith,
-        ?partOfFortune,
-        ?chiron,
-        ...asteroids,
-      ];
+    ...planets,
+    ...angles,
+    ...nodes,
+    ?lilith,
+    ?partOfFortune,
+    ?chiron,
+    ...asteroids,
+  ];
 
   /// 内部 ID で感受点を引く。見つからなければ null。
   ChartPoint? pointById(String id) {
@@ -228,6 +245,7 @@ class HoroscopeChart {
       zodiac: zodiac,
       targetDateTime: targetDateTime,
       progressedDateTime: progressedDateTime,
+      houseReference: _houseReference,
     );
   }
 
@@ -238,22 +256,45 @@ class HoroscopeChart {
   ///
   /// チャート上で天体をタップしたときの絞り込みに使う。
   /// **計算結果を絞り込むだけで、破棄はしない。**
-  List<Aspect> aspectsInvolving(ChartPointRef ref) =>
-      allAspects.where((aspect) => aspect.involves(ref)).toList(growable: false);
+  List<Aspect> aspectsInvolving(ChartPointRef ref) => allAspects
+      .where((aspect) => aspect.involves(ref))
+      .toList(growable: false);
 
   /// 同じ 2 点の間に成立したアスペクト。向きは問わない。
   ///
   /// **同一ペアに複数の種別が成立しうる**（120° は Trine でもあり
   /// Trinovile でもある）。詳細表示でその重複をそのまま見せるために使う。
   /// 主を選ぶのは `AspectOverlapResolver` の仕事で、ここでは選ばない。
-  List<Aspect> aspectsForPair(ChartPointRef a, ChartPointRef b) =>
-      allAspects
-          .where(
-            (aspect) =>
-                (aspect.from == a && aspect.to == b) ||
-                (aspect.from == b && aspect.to == a),
-          )
-          .toList(growable: false);
+  List<Aspect> aspectsForPair(ChartPointRef a, ChartPointRef b) => allAspects
+      .where(
+        (aspect) =>
+            (aspect.from == a && aspect.to == b) ||
+            (aspect.from == b && aspect.to == a),
+      )
+      .toList(growable: false);
+
+  /// 在室判定の基準を検証する。
+  ///
+  /// 自分以外のチャートのカスプで判定するのは、**ネイタルへ重ねて読む**
+  /// トランジット・プログレスの場合だけ（`D-22`）。ネイタル自身が他の
+  /// チャートのハウスで判定されていたら、どこかで取り違えている。
+  static void _requireHouseReference(ChartType? reference, ChartType own) {
+    if (reference == null || reference == own) return;
+    if (own == ChartType.natal) {
+      throw ArgumentError.value(
+        reference.id,
+        'houseReference',
+        'ネイタルは自分自身のカスプで在室判定します',
+      );
+    }
+    if (reference != ChartType.natal) {
+      throw ArgumentError.value(
+        reference.id,
+        'houseReference',
+        '在室判定の基準にできるのは自分自身かネイタルだけです',
+      );
+    }
+  }
 
   static void _requireCusps(List<HouseCusp> cusps) {
     if (cusps.length != houseCount) {
@@ -278,11 +319,7 @@ class HoroscopeChart {
     final seen = <EphemerisBody>{};
     for (final planet in planets) {
       if (!seen.add(planet.body)) {
-        throw ArgumentError.value(
-          planet.body,
-          'planets',
-          '同じ天体が重複しています',
-        );
+        throw ArgumentError.value(planet.body, 'planets', '同じ天体が重複しています');
       }
     }
   }
@@ -338,11 +375,7 @@ class HoroscopeChart {
     final seen = <LunarNodeDirection>{};
     for (final node in nodes) {
       if (!seen.add(node.direction)) {
-        throw ArgumentError.value(
-          node.direction,
-          'nodes',
-          '同じ向きのノードが重複しています',
-        );
+        throw ArgumentError.value(node.direction, 'nodes', '同じ向きのノードが重複しています');
       }
     }
   }
@@ -364,17 +397,14 @@ class HoroscopeChart {
     final seen = <AngleKind>{};
     for (final angle in angles) {
       if (!seen.add(angle.kind)) {
-        throw ArgumentError.value(
-          angle.kind,
-          'angles',
-          '同じアングルが重複しています',
-        );
+        throw ArgumentError.value(angle.kind, 'angles', '同じアングルが重複しています');
       }
     }
   }
 
   @override
-  String toString() => 'HoroscopeChart(${chartType.id}, '
+  String toString() =>
+      'HoroscopeChart(${chartType.id}, '
       'JD ${julianDay.value}, ${houseSystem.id}, ${zodiac.id}, '
       '天体 ${planets.length} 件, アングル ${angles.length} 件)';
 }

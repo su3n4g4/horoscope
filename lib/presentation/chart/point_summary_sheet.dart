@@ -95,7 +95,10 @@ class PointSummarySheet extends ConsumerWidget {
                   ),
                 ],
               ),
-              Text(_positionText(point), style: theme.textTheme.bodyMedium),
+              Text(
+                _positionText(chart, point),
+                style: theme.textTheme.bodyMedium,
+              ),
               const SizedBox(height: 4),
               Flexible(
                 child: SingleChildScrollView(
@@ -143,14 +146,18 @@ class PointSummarySheet extends ConsumerWidget {
     );
   }
 
-  static String _positionText(ChartPoint point) {
+  static String _positionText(HoroscopeChart chart, ChartPoint point) {
     final dms = Dms.fromDegrees(point.degreeInSign);
     final house = point.house;
     final retrograde = point is MovingChartPoint && point.isRetrograde
         ? '　逆行'
         : '';
+    // ハウス番号はどちらのチャートのカスプで判定したものかを添える（D-22）。
+    final houseText = house == null
+        ? ''
+        : '　${labelOfHouse(house, reference: chart.houseReference, ownChartType: chart.chartType)}';
     return '${labelOfZodiacSign(point.sign)} ${dms.toDegreeMinuteString()}'
-        '${house == null ? '' : '　第$houseハウス'}$retrograde';
+        '$houseText$retrograde';
   }
 }
 

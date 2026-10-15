@@ -77,7 +77,6 @@ const Map<AspectCategory, String> aspectCategoryLabelsJa = {
   AspectCategory.harmonic9: '9ハーモニック',
 };
 
-
 /// Part of Fortune の計算方式の日本語表示名。
 const Map<PartOfFortuneFormula, String> partOfFortuneFormulaLabelsJa = {
   PartOfFortuneFormula.dayNightSwitching: '昼夜切替',
@@ -159,9 +158,24 @@ String labelOfBody(EphemerisBody body) =>
 String labelOfHouseSystem(HouseSystem system) =>
     houseSystemLabelsJa[system] ?? system.id;
 
-String labelOfZodiacSign(ZodiacSign sign) => zodiacSignLabelsJa[sign] ?? sign.id;
+String labelOfZodiacSign(ZodiacSign sign) =>
+    zodiacSignLabelsJa[sign] ?? sign.id;
 
 String labelOfChartType(ChartType type) => chartTypeLabelsJa[type] ?? type.id;
+
+/// 在室ハウスの表示名。
+///
+/// [reference] には `HoroscopeChart.houseReference` を渡す。それが
+/// [ownChartType] と違うときは**どちらのチャートのハウスなのかを明記する。**
+/// トランジットの点はネイタルのハウスで読む（docs/decisions.md の `D-22`）ので、
+/// 番号だけ出すと「トランジット自身のハウス」と読み違える。
+String labelOfHouse(
+  int house, {
+  required ChartType reference,
+  required ChartType ownChartType,
+}) => reference == ownChartType
+    ? '第$houseハウス'
+    : '${labelOfChartType(reference)}の第$houseハウス';
 
 String labelOfAngleKind(AngleKind kind) => angleKindLabelsJa[kind] ?? kind.id;
 
@@ -177,7 +191,8 @@ String labelOfLilithType(LilithType type) => labelOfBody(type.body);
 String labelOfPartOfFortuneFormula(PartOfFortuneFormula formula) =>
     partOfFortuneFormulaLabelsJa[formula] ?? formula.id;
 
-String labelOfAspectType(AspectType type) => aspectTypeLabelsJa[type] ?? type.id;
+String labelOfAspectType(AspectType type) =>
+    aspectTypeLabelsJa[type] ?? type.id;
 
 String labelOfAspectTypeEn(AspectType type) =>
     aspectTypeLabelsEn[type] ?? type.id;

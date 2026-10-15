@@ -25,10 +25,8 @@ const int _minHouse = 1;
 const int _maxHouse = 12;
 
 sealed class ChartPoint {
-  ChartPoint({
-    required double longitude,
-    this.house,
-  }) : longitude = normalizeDegrees(longitude) {
+  ChartPoint({required double longitude, this.house})
+    : longitude = normalizeDegrees(longitude) {
     final house = this.house;
     if (house != null && (house < _minHouse || house > _maxHouse)) {
       throw ArgumentError.value(house, 'house', '在室ハウスは 1〜12 です');
@@ -138,7 +136,8 @@ final class PlanetPosition extends BodyPosition {
   String get id => body.id;
 
   @override
-  String toString() => 'PlanetPosition(${body.id}, '
+  String toString() =>
+      'PlanetPosition(${body.id}, '
       '${sign.id} $degreeInSign°, house: $house, '
       'retrograde: $isRetrograde)';
 }
@@ -163,7 +162,8 @@ final class AsteroidPosition extends BodyPosition {
   String get id => asteroidType.id;
 
   @override
-  String toString() => 'AsteroidPosition(${asteroidType.id}, '
+  String toString() =>
+      'AsteroidPosition(${asteroidType.id}, '
       '${sign.id} $degreeInSign°, house: $house, '
       'retrograde: $isRetrograde)';
 }
@@ -191,7 +191,8 @@ final class ChironPosition extends BodyPosition {
   String get id => pointId;
 
   @override
-  String toString() => 'ChironPosition(${sign.id} $degreeInSign°, '
+  String toString() =>
+      'ChironPosition(${sign.id} $degreeInSign°, '
       'house: $house, retrograde: $isRetrograde)';
 }
 
@@ -242,7 +243,8 @@ final class LunarNodePosition extends MovingChartPoint {
   String get id => direction.id;
 
   @override
-  String toString() => 'LunarNodePosition(${direction.id}, ${nodeType.id}, '
+  String toString() =>
+      'LunarNodePosition(${direction.id}, ${nodeType.id}, '
       '${sign.id} $degreeInSign°, house: $house)';
 }
 
@@ -268,7 +270,8 @@ final class LilithPosition extends MovingChartPoint {
   String get id => pointId;
 
   @override
-  String toString() => 'LilithPosition(${type.id}, '
+  String toString() =>
+      'LilithPosition(${type.id}, '
       '${sign.id} $degreeInSign°, house: $house)';
 }
 
@@ -355,7 +358,8 @@ final class PartOfFortunePosition extends ChartPoint {
   String get id => pointId;
 
   @override
-  String toString() => 'PartOfFortunePosition(${formula.id}, '
+  String toString() =>
+      'PartOfFortunePosition(${formula.id}, '
       '${isDayChart ? '昼' : '夜'}, ${sign.id} $degreeInSign°, house: $house)';
 }
 
@@ -366,11 +370,20 @@ final class AnglePosition extends ChartPoint {
   /// ASC と DSC は方式によらず第 1 / 第 7 ハウスなので、渡した値は無視して
   /// 定義値を採る（docs/decisions.md の D-02）。
   /// MC / IC / Vertex / Anti-Vertex は渡した値をそのまま使う。
+  ///
+  /// [definitionalHouse] を false にすると、ASC / DSC でも渡した [house] を
+  /// そのまま使う。**他のチャートのハウスへ重ねて読む場合**に使う
+  /// （ネイタルのハウスで読むトランジットの ASC など。`D-22`）。
+  /// 「ASC は第 1 ハウスの起点」が成り立つのは自分のチャートの中だけで、
+  /// 重ねた先のハウスはどこにでも来る。
   AnglePosition({
     required this.kind,
     required super.longitude,
     int? house,
-  }) : super(house: kind.definitionalHouse ?? house);
+    bool definitionalHouse = true,
+  }) : super(
+         house: definitionalHouse ? kind.definitionalHouse ?? house : house,
+       );
 
   /// 対向のアングルを導出する。
   ///
@@ -380,11 +393,16 @@ final class AnglePosition extends ChartPoint {
   ///
   /// [house] は導出先が定義上のハウスを持たない場合にだけ使われる
   /// （IC と Anti-Vertex。DSC は方式によらず第 7 ハウス）。
-  factory AnglePosition.oppositeOf(AnglePosition source, {int? house}) {
+  factory AnglePosition.oppositeOf(
+    AnglePosition source, {
+    int? house,
+    bool definitionalHouse = true,
+  }) {
     return AnglePosition(
       kind: source.kind.opposite,
       longitude: source.longitude + halfCircleDegrees,
       house: house,
+      definitionalHouse: definitionalHouse,
     );
   }
 
@@ -397,6 +415,7 @@ final class AnglePosition extends ChartPoint {
   String get id => kind.id;
 
   @override
-  String toString() => 'AnglePosition(${kind.id}, '
+  String toString() =>
+      'AnglePosition(${kind.id}, '
       '${sign.id} $degreeInSign°, house: $house, derived: $isDerived)';
 }

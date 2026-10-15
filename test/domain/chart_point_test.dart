@@ -86,7 +86,10 @@ void main() {
 
   group('ChartPoint 共通', () {
     test('黄経は構築時に正規化される', () {
-      expect(buildPlanet(longitude: 360.0 + 10.0).longitude, closeTo(10.0, 1e-9));
+      expect(
+        buildPlanet(longitude: 360.0 + 10.0).longitude,
+        closeTo(10.0, 1e-9),
+      );
       expect(buildPlanet(longitude: -10.0).longitude, closeTo(350.0, 1e-9));
     });
 
@@ -115,7 +118,10 @@ void main() {
 
     test('有限でない黄経は拒否される', () {
       expect(() => buildPlanet(longitude: double.nan), throwsArgumentError);
-      expect(() => buildPlanet(longitude: double.infinity), throwsArgumentError);
+      expect(
+        () => buildPlanet(longitude: double.infinity),
+        throwsArgumentError,
+      );
     });
 
     test('refIn でアスペクト用の参照を作れる', () {
@@ -183,6 +189,25 @@ void main() {
         house: 6,
       );
       expect(dsc.house, 7);
+    });
+
+    test('重ねて読むときは ASC / DSC も渡したハウスを使う（D-22）', () {
+      // 「ASC は第 1 ハウスの起点」は自分のチャートの中の話。
+      // ネイタルのハウスへ重ねたトランジットの ASC はどこにでも来る。
+      final asc = AnglePosition(
+        kind: AngleKind.ascendant,
+        longitude: 54.5,
+        house: 9,
+        definitionalHouse: false,
+      );
+      expect(asc.house, 9);
+
+      expect(
+        AnglePosition.oppositeOf(asc, house: 3, definitionalHouse: false).house,
+        3,
+      );
+      // 既定のままなら定義値が勝つ（D-02 の歯止めは外れない）。
+      expect(AnglePosition.oppositeOf(asc, house: 3).house, 7);
     });
 
     test('MC / IC は渡したハウスをそのまま使う（D-18）', () {
@@ -265,7 +290,10 @@ void main() {
 
     test('導出点と元のアングルは常に 180° 離れる', () {
       for (double longitude = 0.0; longitude < 360.0; longitude += 7.3) {
-        final asc = AnglePosition(kind: AngleKind.ascendant, longitude: longitude);
+        final asc = AnglePosition(
+          kind: AngleKind.ascendant,
+          longitude: longitude,
+        );
         final dsc = AnglePosition.oppositeOf(asc);
         expect(
           separationDegrees(asc.longitude, dsc.longitude),

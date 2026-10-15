@@ -50,32 +50,35 @@ class AspectDetailSheet extends ConsumerWidget {
     // （`TransitChartCalculator` が Transit のオーブを渡す）。
     // `from` 側（ネイタル）のプロファイルを引くと、設定を変えたときに
     // 表示だけが食い違う。
-    final orbProfileType =
-        aspect.isCrossChart ? aspect.to.chartType : aspect.from.chartType;
-    final allowedOrb =
-        settings.orbProfiles.forChart(orbProfileType).orbFor(aspect.type);
+    final orbProfileType = aspect.isCrossChart
+        ? aspect.to.chartType
+        : aspect.from.chartType;
+    final allowedOrb = settings.orbProfiles
+        .forChart(orbProfileType)
+        .orbFor(aspect.type);
 
     // 点はそれぞれ自分のチャートから引く。同じ ID の点が両方にあるので、
     // ネイタルから引くと別の瞬間の位置を出してしまう。
     final transit = ref.watch(transitChartProvider).valueOrNull;
     HoroscopeChart? chartOf(ChartPointRef target) => switch (target.chartType) {
-          ChartType.natal => chart,
-          ChartType.transit => transit,
-          ChartType.progressed => null,
-        };
+      ChartType.natal => chart,
+      ChartType.transit => transit,
+      ChartType.progressed => null,
+    };
 
     // 同じペアに同時に成立した他の種別（120° は Trine でもあり
     // Trinovile でもある）。主を選ばずそのまま並べる。
-    final samePair = (aspect.isCrossChart
-            ? (transit?.crossChartAspects ?? const <Aspect>[])
-                .where(
-                  (other) =>
-                      other.from == aspect.from && other.to == aspect.to,
-                )
-                .toList(growable: false)
-            : chart.aspectsForPair(aspect.from, aspect.to))
-        .where((other) => other.type != aspect.type)
-        .toList(growable: false);
+    final samePair =
+        (aspect.isCrossChart
+                ? (transit?.crossChartAspects ?? const <Aspect>[])
+                      .where(
+                        (other) =>
+                            other.from == aspect.from && other.to == aspect.to,
+                      )
+                      .toList(growable: false)
+                : chart.aspectsForPair(aspect.from, aspect.to))
+            .where((other) => other.type != aspect.type)
+            .toList(growable: false);
 
     return SafeArea(
       child: ConstrainedBox(
@@ -95,8 +98,11 @@ class AspectDetailSheet extends ConsumerWidget {
             const SizedBox(height: 12),
 
             _Section('種別'),
-            _Row('名称', '${labelOfAspectType(aspect.type)}'
-                '（${labelOfAspectTypeEn(aspect.type)}）'),
+            _Row(
+              '名称',
+              '${labelOfAspectType(aspect.type)}'
+                  '（${labelOfAspectTypeEn(aspect.type)}）',
+            ),
             _Row('分類', labelOfAspectCategory(aspect.category)),
             _Row('harmonic', '${aspect.harmonic} 分割'),
             _Row('理論角度', '${aspect.exactAngle.toStringAsFixed(4)}°'),
@@ -104,7 +110,10 @@ class AspectDetailSheet extends ConsumerWidget {
             const Divider(height: 24),
             _Section('角度'),
             _Row('実分離角', '${aspect.actualSeparation.toStringAsFixed(4)}°'),
-            _Row('オーブ', Dms.fromDegrees(aspect.orb).toDegreeMinuteSecondString()),
+            _Row(
+              'オーブ',
+              Dms.fromDegrees(aspect.orb).toDegreeMinuteSecondString(),
+            ),
             _Row('許容オーブ', '${allowedOrb.toStringAsFixed(2)}°'),
             // 許容オーブのどこまで使っているか。狭いほど理論角度に近い。
             // 「近いほど強い」は占星術的な解釈なので書かない。
@@ -162,9 +171,7 @@ class AspectDetailSheet extends ConsumerWidget {
                           target;
                       // 詳細だけ閉じると一覧が残って円が見えない。
                       // 円まで戻す。
-                      Navigator.of(context).popUntil(
-                        (route) => route.isFirst,
-                      );
+                      Navigator.of(context).popUntil((route) => route.isFirst);
                     },
                     child: Text('${_labelOf(chartOf(target), target)}を円で見る'),
                   ),
@@ -190,20 +197,27 @@ class _PointTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final point = chart?.pointById(pointRef.pointId);
-    if (point == null) {
+    final source = chart;
+    final point = source?.pointById(pointRef.pointId);
+    if (source == null || point == null) {
       return _Row('—', pointRef.pointId);
     }
 
     final dms = Dms.fromDegrees(point.degreeInSign);
     final house = point.house;
-    final retrograde =
-        point is MovingChartPoint && point.isRetrograde ? '　逆行' : '';
+    final retrograde = point is MovingChartPoint && point.isRetrograde
+        ? '　逆行'
+        : '';
+
+    // ハウス番号はどちらのチャートのカスプで判定したものかを添える（D-22）。
+    final houseText = house == null
+        ? ''
+        : '　${labelOfHouse(house, reference: source.houseReference, ownChartType: source.chartType)}';
 
     return _Row(
       labelOfChartPoint(point),
       '${labelOfZodiacSign(point.sign)} ${dms.toDegreeMinuteString()}'
-      '${house == null ? '' : '　第$houseハウス'}$retrograde',
+      '$houseText$retrograde',
     );
   }
 }
