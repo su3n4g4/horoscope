@@ -354,12 +354,22 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 ### タスク
 
 - [ ] 日本語テキスト出力
-- [ ] JSON 出力
+- [x] JSON 出力
 - [ ] AI 出力範囲の選択（**表示フィルタとは独立した状態**）
-- [ ] クリップボードコピー
+      — 状態（`AiExportScope`、既定は全件）は入れたが、切り替える UI は未実装
+- [x] クリップボードコピー
 - [ ] ローカル保存
 
 スキーマは [ai-export-spec.md](ai-export-spec.md)。
+
+Phase 6（プログレス）より先に着手した。Phase 8 の先行は Phase 3 なので
+順序は飛ばしていない。progressed のぶんは出力に入らず、
+`settings.progressionYearLength` は null（方式名を先取りして書かない）。
+
+トップレベルは `charts` 配列（`D-23`）。クロスチャートアスペクトは
+どの 1 枚にも属さないのでトップレベルへ出す。
+`metadata.appVersion` は `lib/core/app_version.dart` の定数で、
+`pubspec.yaml` とのずれは `test/core/app_version_test.dart` が止める。
 
 ### 完了条件
 
@@ -367,10 +377,16 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 - JSON キー・内部 ID に日本語が含まれない（テストで機械的に確認）
 - 使用した計算方式（ハウス方式・Node・Lilith・Part of Fortune 式・年長）がすべて出力に含まれる
 - 期待されるテスト: `test/application/json_export_test.dart` / `test/application/text_export_test.dart`
+      — JSON ぶんは `test/application/json_export_test.dart`（出力に入る枚数と
+      表示フィルタからの独立）/ `test/domain/chart_json_encoder_test.dart`
+      （スキーマと丸め）/ `test/presentation/chart_page_test.dart`
+      （コピーの導線）。テキスト出力ぶんは未着手
+
+JSON ぶんは 3 条件すべて満たした（2026-10-15、年長だけは未実装のため null）。**実機でのコピー動作は未確認。**
 
 ### 要判断
 
-`D-16` `D-17`
+`D-16` `D-17` `D-23`
 
 ---
 

@@ -7,9 +7,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/export_providers.dart';
 import '../../application/transit_providers.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/chart_point.dart';
@@ -116,10 +118,12 @@ class _ChartBody extends ConsumerWidget {
 
     final points = ref.watch(visiblePointsProvider);
     final aspects = ref.watch(visibleAspectsProvider);
-    final outerPoints =
-        isTransit ? ref.watch(visibleTransitPointsProvider) : null;
-    final crossChartAspects =
-        isTransit ? ref.watch(visibleCrossChartAspectsProvider) : null;
+    final outerPoints = isTransit
+        ? ref.watch(visibleTransitPointsProvider)
+        : null;
+    final crossChartAspects = isTransit
+        ? ref.watch(visibleCrossChartAspectsProvider)
+        : null;
     final selected = ref.watch(selectedChartPointProvider);
     final palette = WheelPalette.of(Theme.of(context));
 
@@ -243,11 +247,15 @@ class _AmbiguousTimeWarning extends ConsumerWidget {
   }
 }
 
-class _ChartActions extends StatelessWidget {
+class _ChartActions extends ConsumerWidget {
   const _ChartActions();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 出力は計算結果から組み立てる。表示フィルタで隠している点も入る
+    // （docs/ai-export-spec.md の原則）。未計算のうちは押せない。
+    final json = ref.watch(aiExportJsonProvider);
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -266,12 +274,31 @@ class _ChartActions extends StatelessWidget {
               label: const Text('アスペクト'),
             ),
             TextButton.icon(
-              onPressed: null,
+              onPressed: json == null
+                  ? null
+                  : () => _copyToClipboard(context, json),
               icon: const Icon(Icons.copy_outlined),
               label: const Text('AIへコピー'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// クリップボードへ入れて、入ったことだけ伝える。
+  ///
+  /// **中身は出さない。** 解釈もしないし、要約もしない（CLAUDE.md）。
+  /// 貼り先は利用者が選ぶ。
+  Future<void> _copyToClipboard(BuildContext context, String json) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: json));
+    if (!context.mounted) return;
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('JSON をコピーしました（${json.length} 文字）'),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

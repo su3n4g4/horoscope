@@ -8,7 +8,10 @@
 /// させないため（日付を変えても壊れない）。**占星術的な正しさはここでは見ない。**
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
@@ -678,6 +681,86 @@ void main() {
         (await container.read(natalChartProvider.future))!.points,
         isNotEmpty,
       );
+    });
+  });
+
+  group('AI へコピー', () {
+    /// クリップボードへ渡された中身を受け取る。
+    List<String> interceptClipboard(WidgetTester tester) {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return copied;
+    }
+
+    testWidgets('出生情報が未設定ならコピーの導線を出さない', (tester) async {
+      // 円が無い状態では操作列ごと出ない。空の JSON を渡せる導線を
+      // 残しておかない。
+      await pumpChartPage(tester);
+      expect(find.text('AIへコピー'), findsNothing);
+    });
+
+    testWidgets('押すと JSON がクリップボードへ入る', (tester) async {
+      final copied = interceptClipboard(tester);
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('AIへコピー'));
+      await tester.pumpAndSettle();
+
+      expect(copied, hasLength(1));
+      final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
+      expect(decoded['charts'], hasLength(1));
+      expect((decoded['charts'] as List<dynamic>).single, isA<Map>());
+      // 入ったことだけ伝える。中身は出さない。
+      expect(find.textContaining('JSON をコピーしました'), findsOneWidget);
+    });
+
+    testWidgets('トランジット表示では 2 枚ぶんが入る', (tester) async {
+      final copied = interceptClipboard(tester);
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AIへコピー'));
+      await tester.pumpAndSettle();
+
+      final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
+      expect(decoded['charts'], hasLength(2));
+      expect(decoded['crossChartAspects'], isNotEmpty);
+    });
+
+    testWidgets('円から外した天体も出力に入る', (tester) async {
+      final copied = interceptClipboard(tester);
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      // 円の表示を絞っても出力は減らない（表示フィルタと別の状態）。
+      container.read(pointDisplayFilterProvider.notifier).state =
+          const PointDisplayFilter(enabledGroups: <ChartPointGroup>{});
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('AIへコピー'));
+      await tester.pumpAndSettle();
+
+      final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
+      final chart = (decoded['charts'] as List<dynamic>).single as Map;
+      expect(chart['planets'], hasLength(10));
+      expect(chart['lilith'], isNotNull);
     });
   });
 

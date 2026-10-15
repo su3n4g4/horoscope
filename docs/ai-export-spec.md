@@ -47,9 +47,18 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 {
   "metadata": { },
   "settings": { },
-  "chart": { }
+  "charts": [ ],
+  "crossChartAspects": [ ]
 }
 ```
+
+**`charts` は配列**（`D-23`）。重ねて見ている 2 枚（ネイタルとトランジット）を
+両方入れる。`crossChartAspects` はどの 1 枚にも属さないのでトップレベルへ出す。
+`from` がネイタルの点を指すのに、その点の位置が出力に無いという状態を避けるため
+（AI へ渡すデータの完全性）。
+
+配列の順は**内側から外側**。ネイタルが先で、重ねたチャートが後。
+1 枚だけのときは要素 1 件の配列。
 
 ### metadata
 
@@ -76,7 +85,7 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 | `enabledPoints` | string[] | 有効な感受点の内部 ID |
 | `enabledAsteroids` | string[] | 有効な小惑星の内部 ID |
 | `zodiac` | string | `tropical` / `sidereal` |
-| `progressionYearLength` | string | `siderealYear` / `tropicalYear` / `julianYear` |
+| `progressionYearLength` | string \| null | `siderealYear` / `tropicalYear` / `julianYear`。Phase 6 が未了のうちは null |
 
 > `zodiac` と `progressionYearLength` は要件定義の一覧には無いが、
 > 「どの方式を使ったかを出力に含める」という要求に該当するため追加した。
@@ -98,11 +107,18 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 `enabledAspectTypes` / `enabledPoints` / `enabledAsteroids` は
 **AI 出力設定の値を入れる**（チャートの表示フィルタではない）。
 
-### chart
+**未実装の方式は推測で埋めない。** Phase 6 が未了のうち
+`progressionYearLength` は **null**（1 年の長さの enum がまだ無く、
+`charts` に progressed も入らない）。方式名を先取りして書くより、
+「まだ無い」と出すほうが受け取った側を誤らせない。
+`orbProfiles.progressed` は既定値を出す（`OrbProfile.progressionDefaults()`）。
+
+### charts の各要素
 
 | キー | 型 | 内容 |
 | --- | --- | --- |
 | `chartType` | string | `natal` / `transit` / `progressed` |
+| `houseReference` | string | 在室ハウスをどのチャートのカスプで判定したか（`D-22`）。自分自身なら `chartType` と同じ |
 | `birthData` | object | 下記 |
 | `targetDateTime` | string \| null | 対象日時。natal では null |
 | `progressedDateTime` | string \| null | progressed のみ。内部計算に使った日時 |
@@ -115,7 +131,6 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 | `asteroids` | object[] | 有効な小惑星 |
 | `houses` | object[] | 12 ハウスのカスプ |
 | `aspects` | object[] | 同一チャート内のアスペクト |
-| `crossChartAspects` | object[] | クロスチャートアスペクト |
 
 `birthData`:
 
@@ -195,6 +210,8 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 ```jsonc
 { "chartType": "<natal|transit|progressed>", "pointId": "<内部 ID>" }
 ```
+
+`crossChartAspects` は**トップレベル**に出す（`D-23`）。
 
 **`chartType` を落とさないこと。** `crossChartAspects` は `from` と `to` の
 `chartType` が異なる。色やセクション分けだけで区別し、データから消す実装にしない。
