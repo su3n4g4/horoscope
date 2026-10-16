@@ -25,9 +25,7 @@ import 'chart_providers.dart';
 import 'ephemeris_providers.dart';
 
 /// 日付移動の単位。既定は 1 日（`D-12`）。
-final dateStepProvider = StateProvider<DateStep>(
-  (ref) => DateStep.defaultStep,
-);
+final dateStepProvider = StateProvider<DateStep>((ref) => DateStep.defaultStep);
 
 /// 現在日時（UTC）を返す時計。
 ///
@@ -35,7 +33,8 @@ final dateStepProvider = StateProvider<DateStep>(
 /// 固定した瞬間に差し替えられる（fixture に記録した日時でしか
 /// トランジットを計算できないため）。
 final clockProvider = Provider<DateTime Function()>(
-  (ref) => () => DateTime.now().toUtc(),
+  (ref) =>
+      () => DateTime.now().toUtc(),
 );
 
 /// トランジットの対象日時（UTC）。
@@ -47,8 +46,8 @@ final clockProvider = Provider<DateTime Function()>(
 /// 端末のローカル時刻をこの層へ持ち込まない。
 final targetDateTimeProvider =
     NotifierProvider<TargetDateTimeController, DateTime>(
-  TargetDateTimeController.new,
-);
+      TargetDateTimeController.new,
+    );
 
 class TargetDateTimeController extends Notifier<DateTime> {
   @override
@@ -210,10 +209,11 @@ final listedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
         .toList(growable: false);
   }
 
-  final sorted = <Aspect>[...aspects]..sort((a, b) {
-    final byCategory = a.category.priority.compareTo(b.category.priority);
-    return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
-  });
+  final sorted = <Aspect>[...aspects]
+    ..sort((a, b) {
+      final byCategory = a.category.priority.compareTo(b.category.priority);
+      return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
+    });
   return List<Aspect>.unmodifiable(sorted);
 });
 
@@ -229,8 +229,10 @@ final visibleCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
       .watch(visiblePointsProvider)
       .map((point) => point.id)
       .toSet();
-  final transitIds =
-      ref.watch(visibleTransitPointsProvider).map((point) => point.id).toSet();
+  final transitIds = ref
+      .watch(visibleTransitPointsProvider)
+      .map((point) => point.id)
+      .toSet();
 
   return ref
       .watch(aspectFilterProvider)

@@ -232,8 +232,7 @@ final listedAspectsProvider = Provider<List<Aspect>>((ref) {
 
   final sorted = <Aspect>[...aspects]
     ..sort((a, b) {
-      final byCategory =
-          a.category.priority.compareTo(b.category.priority);
+      final byCategory = a.category.priority.compareTo(b.category.priority);
       return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
     });
   return List<Aspect>.unmodifiable(sorted);

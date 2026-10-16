@@ -17,17 +17,6 @@ import '../../domain/model/asteroid_type.dart';
 import '../../domain/settings/point_display_filter.dart';
 import '../l10n/astrology_labels.dart';
 
-/// 表示グループの日本語名。
-const Map<ChartPointGroup, String> _groupLabels = <ChartPointGroup, String>{
-  ChartPointGroup.majorPlanets: '主要 10 天体',
-  ChartPointGroup.nodes: 'ノード',
-  ChartPointGroup.lilith: 'リリス',
-  ChartPointGroup.chiron: 'キロン',
-  ChartPointGroup.partOfFortune: 'パート・オブ・フォーチュン',
-  ChartPointGroup.vertex: 'Vertex / Anti-Vertex',
-  ChartPointGroup.asteroids: '小惑星',
-};
-
 Future<void> showDisplayFilterSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -59,7 +48,7 @@ class DisplayFilterSheet extends ConsumerWidget {
             for (final group in ChartPointGroup.values)
               SwitchListTile(
                 dense: true,
-                title: Text(_groupLabels[group] ?? group.id),
+                title: Text(labelOfChartPointGroup(group)),
                 value: pointFilter.allowsGroup(group),
                 onChanged: (enabled) {
                   ref.read(pointDisplayFilterProvider.notifier).state =
@@ -79,8 +68,9 @@ class DisplayFilterSheet extends ConsumerWidget {
                         title: Text(labelOfBody(type.body)),
                         value: pointFilter.enabledAsteroids.contains(type),
                         onChanged: (enabled) {
-                          ref.read(pointDisplayFilterProvider.notifier).state =
-                              pointFilter.withAsteroidEnabled(
+                          ref
+                              .read(pointDisplayFilterProvider.notifier)
+                              .state = pointFilter.withAsteroidEnabled(
                             type,
                             enabled ?? false,
                           );
@@ -105,8 +95,8 @@ class DisplayFilterSheet extends ConsumerWidget {
                           : aspectFilter.allowsCategory(existing))
                         existing,
                   ];
-                  ref.read(aspectFilterProvider.notifier).state =
-                      aspectFilter.withCategories(next);
+                  ref.read(aspectFilterProvider.notifier).state = aspectFilter
+                      .withCategories(next);
                 },
               ),
 
@@ -119,8 +109,8 @@ class DisplayFilterSheet extends ConsumerWidget {
               ),
               value: aspectFilter.includeSensitivePointPairs,
               onChanged: (enabled) {
-                ref.read(aspectFilterProvider.notifier).state =
-                    aspectFilter.withSensitivePointPairs(enabled);
+                ref.read(aspectFilterProvider.notifier).state = aspectFilter
+                    .withSensitivePointPairs(enabled);
               },
             ),
 
@@ -142,8 +132,9 @@ class DisplayFilterSheet extends ConsumerWidget {
                         ),
                         value: !aspectFilter.disabledTypes.contains(type),
                         onChanged: (enabled) {
-                          ref.read(aspectFilterProvider.notifier).state =
-                              aspectFilter.withTypeEnabled(
+                          ref
+                              .read(aspectFilterProvider.notifier)
+                              .state = aspectFilter.withTypeEnabled(
                             type,
                             enabled ?? false,
                           );

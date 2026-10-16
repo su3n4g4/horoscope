@@ -63,17 +63,37 @@ final exportedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
   return ref.watch(crossChartAspectsProvider);
 });
 
-/// AI へ渡す JSON。出生情報が未設定なら null。
-final aiExportJsonProvider = Provider<String?>((ref) {
+/// AI へ渡す JSON を**呼ばれたときに**組み立てる。出力できないなら null を返す。
+///
+/// **provider に文字列をキャッシュさせない。** 理由は 2 つ。
+///
+/// 1. `metadata.generatedAt` が「最後に依存が変わった時刻」ではなく
+///    **実際にコピーした時刻**になる
+/// 2. ボタンの有効・無効を決めるためだけに 27 万文字を組み立てずに済む
+///    （トランジットを重ねた全件はその規模になる）
+final aiExportJsonBuilderProvider = Provider<String? Function()>((ref) {
   final charts = ref.watch(exportedChartsProvider);
-  if (charts.isEmpty) return null;
+  if (charts.isEmpty) return () => null;
 
-  return ChartJsonEncoder(
+  final crossChartAspects = ref.watch(exportedCrossChartAspectsProvider);
+  final settings = ref.watch(calculationSettingsProvider);
+  final scope = ref.watch(aiExportScopeProvider);
+  final engineInfo = ref.watch(ephemerisGatewayProvider).engineInfo;
+  final clock = ref.watch(exportClockProvider);
+
+  return () => ChartJsonEncoder(
     charts: charts,
-    crossChartAspects: ref.watch(exportedCrossChartAspectsProvider),
-    settings: ref.watch(calculationSettingsProvider),
-    scope: ref.watch(aiExportScopeProvider),
-    engineInfo: ref.watch(ephemerisGatewayProvider).engineInfo,
-    generatedAt: ref.watch(exportClockProvider)(),
+    crossChartAspects: crossChartAspects,
+    settings: settings,
+    scope: scope,
+    engineInfo: engineInfo,
+    generatedAt: clock(),
   ).toJsonString();
 });
+
+/// 出力できる状態か。ボタンの有効・無効の判定に使う。
+///
+/// JSON を組み立てずに決まる。
+final canExportProvider = Provider<bool>(
+  (ref) => ref.watch(exportedChartsProvider).isNotEmpty,
+);

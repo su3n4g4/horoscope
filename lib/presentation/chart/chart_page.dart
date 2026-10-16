@@ -18,6 +18,7 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
+import 'ai_export_scope_sheet.dart';
 import 'aspect_list_sheet.dart';
 import 'display_filter_sheet.dart';
 import 'horoscope_wheel_painter.dart';
@@ -254,7 +255,10 @@ class _ChartActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 出力は計算結果から組み立てる。表示フィルタで隠している点も入る
     // （docs/ai-export-spec.md の原則）。未計算のうちは押せない。
-    final json = ref.watch(aiExportJsonProvider);
+    //
+    // **押されるまで JSON を組み立てない。** ボタンの有効・無効を決めるために
+    // 27 万文字を作るのは無駄で、コピーした時刻も出力に入らなくなる。
+    final canCopy = ref.watch(canExportProvider);
 
     return SafeArea(
       top: false,
@@ -274,11 +278,16 @@ class _ChartActions extends ConsumerWidget {
               label: const Text('アスペクト'),
             ),
             TextButton.icon(
-              onPressed: json == null
-                  ? null
-                  : () => _copyToClipboard(context, json),
+              onPressed: canCopy ? () => _copyToClipboard(context, ref) : null,
               icon: const Icon(Icons.copy_outlined),
               label: const Text('AIへコピー'),
+            ),
+            // 範囲はコピーとは別の導線にする。1 タップでコピーできる
+            // ことを崩さず、絞りたいときだけ開く。
+            IconButton(
+              tooltip: 'AI 出力の範囲',
+              icon: const Icon(Icons.tune),
+              onPressed: canCopy ? () => showAiExportScopeSheet(context) : null,
             ),
           ],
         ),
@@ -290,8 +299,12 @@ class _ChartActions extends ConsumerWidget {
   ///
   /// **中身は出さない。** 解釈もしないし、要約もしない（CLAUDE.md）。
   /// 貼り先は利用者が選ぶ。
-  Future<void> _copyToClipboard(BuildContext context, String json) async {
+  Future<void> _copyToClipboard(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    // 押された時点で組み立てる（`metadata.generatedAt` がコピー時刻になる）。
+    final json = ref.read(aiExportJsonBuilderProvider)();
+    if (json == null) return;
+
     await Clipboard.setData(ClipboardData(text: json));
     if (!context.mounted) return;
 

@@ -67,8 +67,7 @@ class WheelPalette {
   final Color dimmedText;
   final Map<AspectCategory, Color> aspectColors;
 
-  Color aspectColor(AspectCategory category) =>
-      aspectColors[category] ?? ring;
+  Color aspectColor(AspectCategory category) => aspectColors[category] ?? ring;
 }
 
 /// 画面上に置いた感受点。タップ判定に使う。
@@ -145,8 +144,9 @@ class HoroscopeWheelPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2 - 8;
     final outer = outerChart;
-    final layout =
-        outer == null ? WheelLayout(radius) : WheelLayout.biWheel(radius);
+    final layout = outer == null
+        ? WheelLayout(radius)
+        : WheelLayout.biWheel(radius);
     final ascendant = _ascendantLongitude();
 
     placements?.clear();
@@ -284,7 +284,11 @@ class HoroscopeWheelPainter extends CustomPainter {
       _drawText(
         canvas,
         '${cusp.house}',
-        pointOnCircle(center, layout.houseNumber, _middleOfHouse(cusp, ascendant)),
+        pointOnCircle(
+          center,
+          layout.houseNumber,
+          _middleOfHouse(cusp, ascendant),
+        ),
         color: palette.dimmedText,
         fontSize: 10,
       );
@@ -362,8 +366,10 @@ class HoroscopeWheelPainter extends CustomPainter {
 
     final spread = spreadLongitudes(
       drawn.map((point) => point.longitude).toList(growable: false),
-      minimumSeparationDegrees:
-          layout.minimumGlyphSeparationDegrees(22, atRadius: glyphRadius),
+      minimumSeparationDegrees: layout.minimumGlyphSeparationDegrees(
+        22,
+        atRadius: glyphRadius,
+      ),
     );
 
     final tickPaint = Paint()
@@ -373,7 +379,8 @@ class HoroscopeWheelPainter extends CustomPainter {
 
     for (var index = 0; index < drawn.length; index++) {
       final point = drawn[index];
-      final isSelected = selected != null &&
+      final isSelected =
+          selected != null &&
           point.id == selected!.pointId &&
           chartType == selected!.chartType;
       final dimmed = selected != null && !isSelected;

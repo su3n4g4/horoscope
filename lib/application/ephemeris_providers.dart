@@ -21,10 +21,10 @@ final ephemerisGatewayProvider = Provider<EphemerisGateway>(
 );
 
 /// エンジンの初期化。アプリ起動時に一度だけ走る。
-final ephemerisInitializationProvider = FutureProvider<EphemerisEngineInfo>(
-  (ref) async {
-    final gateway = ref.watch(ephemerisGatewayProvider);
-    await gateway.initialize();
-    return gateway.engineInfo;
-  },
-);
+final ephemerisInitializationProvider = FutureProvider<EphemerisEngineInfo>((
+  ref,
+) async {
+  final gateway = ref.watch(ephemerisGatewayProvider);
+  await gateway.initialize();
+  return gateway.engineInfo;
+});

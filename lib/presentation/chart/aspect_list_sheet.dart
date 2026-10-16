@@ -98,10 +98,7 @@ class _CrossChartHeading extends ConsumerWidget {
 
     final when = birthData == null
         ? ''
-        : '（${formatTargetDateTime(
-            targetUtc: targetUtc,
-            zoneId: birthData.timeZoneId,
-          )} 時点）';
+        : '（${formatTargetDateTime(targetUtc: targetUtc, zoneId: birthData.timeZoneId)} 時点）';
 
     return Container(
       width: double.infinity,
@@ -122,14 +119,14 @@ class _SheetHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // トランジットぶんは、一覧に出しているときだけ分母にも足す。
     final listedCrossChart = ref.watch(listedCrossChartAspectsProvider);
-    final count = ref.watch(listedAspectsProvider).length +
-        listedCrossChart.length;
+    final count =
+        ref.watch(listedAspectsProvider).length + listedCrossChart.length;
     final total =
         (ref.watch(natalChartProvider).valueOrNull?.aspects.length ?? 0) +
-            (ref.watch(aspectListIncludeTransitProvider) &&
-                    ref.watch(selectedChartTypeProvider) == ChartType.transit
-                ? ref.watch(crossChartAspectsProvider).length
-                : 0);
+        (ref.watch(aspectListIncludeTransitProvider) &&
+                ref.watch(selectedChartTypeProvider) == ChartType.transit
+            ? ref.watch(crossChartAspectsProvider).length
+            : 0);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -181,8 +178,8 @@ class _CategoryChips extends ConsumerWidget {
                           : filter.allowsCategory(existing))
                         existing,
                   ];
-                  ref.read(aspectListFilterProvider.notifier).state =
-                      filter.withCategories(next);
+                  ref.read(aspectListFilterProvider.notifier).state = filter
+                      .withCategories(next);
                 },
               ),
             ),
@@ -242,8 +239,8 @@ class _ScopeSwitches extends ConsumerWidget {
           title: const Text('感受点どうしのアスペクト'),
           value: filter.includeSensitivePointPairs,
           onChanged: (enabled) {
-            ref.read(aspectListFilterProvider.notifier).state =
-                filter.withSensitivePointPairs(enabled);
+            ref.read(aspectListFilterProvider.notifier).state = filter
+                .withSensitivePointPairs(enabled);
           },
         ),
       ],

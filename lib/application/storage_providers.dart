@@ -23,18 +23,18 @@ final storageDirectoryProvider = FutureProvider<Directory>(
   (ref) => getApplicationSupportDirectory(),
 );
 
-final birthDataRepositoryProvider = FutureProvider<BirthDataRepository>(
-  (ref) async {
-    final directory = await ref.watch(storageDirectoryProvider.future);
-    return FileBirthDataRepository(directory: directory);
-  },
-);
+final birthDataRepositoryProvider = FutureProvider<BirthDataRepository>((
+  ref,
+) async {
+  final directory = await ref.watch(storageDirectoryProvider.future);
+  return FileBirthDataRepository(directory: directory);
+});
 
 final displaySettingsRepositoryProvider =
     FutureProvider<DisplaySettingsRepository>((ref) async {
-  final directory = await ref.watch(storageDirectoryProvider.future);
-  return FileDisplaySettingsRepository(directory: directory);
-});
+      final directory = await ref.watch(storageDirectoryProvider.future);
+      return FileDisplaySettingsRepository(directory: directory);
+    });
 
 /// 起動時に保存済みの状態を読み込む。
 ///
@@ -47,8 +47,9 @@ final restoreSavedStateProvider = FutureProvider<void>((ref) async {
     ref.read(birthDataProvider.notifier).state = saved.first;
   }
 
-  final displayRepository =
-      await ref.watch(displaySettingsRepositoryProvider.future);
+  final displayRepository = await ref.watch(
+    displaySettingsRepositoryProvider.future,
+  );
   final settings = await displayRepository.load();
   ref.read(pointDisplayFilterProvider.notifier).state = settings.pointFilter;
   ref.read(aspectFilterProvider.notifier).state = settings.aspectFilter;
@@ -64,8 +65,9 @@ final restoreSavedStateProvider = FutureProvider<void>((ref) async {
 final persistDisplaySettingsProvider = Provider<void>((ref) {
   Future<void> persist() async {
     try {
-      final repository =
-          await ref.read(displaySettingsRepositoryProvider.future);
+      final repository = await ref.read(
+        displaySettingsRepositoryProvider.future,
+      );
       await repository.save(
         DisplaySettings(
           pointFilter: ref.read(pointDisplayFilterProvider),

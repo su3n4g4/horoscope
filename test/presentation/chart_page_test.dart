@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
+import 'package:horoscope/application/export_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
 import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
@@ -25,7 +26,9 @@ import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/settings/aspect_filter.dart';
 import 'package:horoscope/domain/settings/date_step.dart';
+import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
+import 'package:horoscope/presentation/chart/ai_export_scope_sheet.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
 import 'package:horoscope/presentation/chart/point_summary_sheet.dart';
 
@@ -761,6 +764,131 @@ void main() {
       final chart = (decoded['charts'] as List<dynamic>).single as Map;
       expect(chart['planets'], hasLength(10));
       expect(chart['lilith'], isNotNull);
+    });
+  });
+
+  group('AI 出力の範囲', () {
+    testWidgets('開くと円の表示とは別だと分かる', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.byTooltip('AI 出力の範囲'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI 出力の範囲'), findsWidgets);
+      expect(find.textContaining('円の表示とは別の設定です'), findsOneWidget);
+    });
+
+    testWidgets('いまの出力サイズが出る', (tester) async {
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await tester.tap(find.byTooltip('AI 出力の範囲'));
+      await tester.pumpAndSettle();
+
+      // 絞った効果が分かるように文字数を出す。
+      expect(find.textContaining('いまの出力'), findsOneWidget);
+    });
+
+    testWidgets('絞ると出力サイズの表示が減る', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.byTooltip('AI 出力の範囲'));
+      await tester.pumpAndSettle();
+      final before = container.read(aiExportJsonBuilderProvider)()!.length;
+
+      // 件数に最も効くのはここ。シートの下の方にあるので送り出す。
+      final sensitivePairs = find.descendant(
+        of: find.byType(AiExportScopeSheet),
+        matching: find.widgetWithText(SwitchListTile, '感受点どうしのアスペクト'),
+      );
+      await tester.scrollUntilVisible(
+        sensitivePairs,
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(AiExportScopeSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(sensitivePairs);
+      await tester.pumpAndSettle();
+
+      final after = container.read(aiExportJsonBuilderProvider)()!.length;
+      expect(after, lessThan(before));
+      expect(
+        container
+            .read(aiExportScopeProvider)
+            .aspects
+            .includeSensitivePointPairs,
+        isFalse,
+      );
+    });
+
+    testWidgets('範囲を絞っても円の表示は変わらない', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+      final visibleBefore = container.read(visiblePointsProvider).length;
+      final aspectsBefore = container.read(visibleAspectsProvider).length;
+
+      await tester.tap(find.byTooltip('AI 出力の範囲'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SwitchListTile, '主要 10 天体'));
+      await tester.pumpAndSettle();
+
+      // 出力だけが減る。円は触らない（docs/ai-export-spec.md の原則）。
+      expect(container.read(visiblePointsProvider), hasLength(visibleBefore));
+      expect(container.read(visibleAspectsProvider), hasLength(aspectsBefore));
+      expect(
+        container
+            .read(aiExportScopeProvider)
+            .points
+            .allowsGroup(ChartPointGroup.majorPlanets),
+        isFalse,
+      );
+    });
+
+    testWidgets('円の表示を絞っても出力範囲は変わらない', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.text('表示'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SwitchListTile, '主要 10 天体'));
+      await tester.pumpAndSettle();
+
+      // 逆向きも独立している。
+      expect(
+        container
+            .read(aiExportScopeProvider)
+            .points
+            .allowsGroup(ChartPointGroup.majorPlanets),
+        isTrue,
+      );
+    });
+
+    testWidgets('全件に戻せる', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+      container.read(aiExportScopeProvider.notifier).state = AiExportScope(
+        points: PointDisplayFilter.defaults(),
+        aspects: AspectFilter.defaults(),
+      );
+
+      await tester.tap(find.byTooltip('AI 出力の範囲'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('全件に戻す'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(aiExportScopeProvider), AiExportScope.all());
     });
   });
 

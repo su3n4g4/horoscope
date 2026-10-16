@@ -16,6 +16,7 @@ import '../../domain/settings/house_system.dart';
 import '../../domain/settings/lilith_type.dart';
 import '../../domain/settings/lunar_node_type.dart';
 import '../../domain/settings/part_of_fortune_formula.dart';
+import '../../domain/settings/point_display_filter.dart';
 
 /// アスペクト種別の日本語表示名。
 const Map<AspectType, String> aspectTypeLabelsJa = {
@@ -92,6 +93,23 @@ const Map<AngleKind, String> angleKindLabelsJa = {
   AngleKind.vertex: 'Vertex（バーテックス）',
   AngleKind.antiVertex: 'Anti-Vertex（アンチバーテックス）',
 };
+
+/// 表示グループの日本語表示名。
+///
+/// 円の表示フィルタと AI 出力範囲の両方から使う。
+const Map<ChartPointGroup, String> chartPointGroupLabelsJa =
+    <ChartPointGroup, String>{
+      ChartPointGroup.majorPlanets: '主要 10 天体',
+      ChartPointGroup.nodes: 'ノード',
+      ChartPointGroup.lilith: 'リリス',
+      ChartPointGroup.chiron: 'キロン',
+      ChartPointGroup.partOfFortune: 'パート・オブ・フォーチュン',
+      ChartPointGroup.vertex: 'Vertex / Anti-Vertex',
+      ChartPointGroup.asteroids: '小惑星',
+    };
+
+String labelOfChartPointGroup(ChartPointGroup group) =>
+    chartPointGroupLabelsJa[group] ?? group.id;
 
 /// チャート種別の日本語表示名。
 const Map<ChartType, String> chartTypeLabelsJa = {
