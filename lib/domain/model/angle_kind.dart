@@ -35,18 +35,17 @@ enum AngleKind {
   ///
   /// 導出点は独立した情報を持たないため、アスペクト計算では
   /// 元のアングルとの組み合わせを除外する（常に 180° で意味がない）。
-  bool get isDerived =>
-      this == descendant || this == ic || this == antiVertex;
+  bool get isDerived => this == descendant || this == ic || this == antiVertex;
 
   /// 180° 反対にあたるアングル。
   AngleKind get opposite => switch (this) {
-        ascendant => descendant,
-        descendant => ascendant,
-        midheaven => ic,
-        ic => midheaven,
-        vertex => antiVertex,
-        antiVertex => vertex,
-      };
+    ascendant => descendant,
+    descendant => ascendant,
+    midheaven => ic,
+    ic => midheaven,
+    vertex => antiVertex,
+    antiVertex => vertex,
+  };
 
   /// ハウス方式によらず定義から決まる在室ハウス番号。持たないものは null。
   ///
@@ -63,13 +62,13 @@ enum AngleKind {
   /// Vertex と Anti-Vertex も定義上のハウスを持たないので、
   /// 他の感受点と同じ在室判定を通す。
   int? get definitionalHouse => switch (this) {
-        ascendant => 1,
-        descendant => 7,
-        midheaven || ic || vertex || antiVertex => null,
-      };
+    ascendant => 1,
+    descendant => 7,
+    midheaven || ic || vertex || antiVertex => null,
+  };
 
   static AngleKind fromId(String id) => values.firstWhere(
-        (kind) => kind.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知のアングル種別です'),
-      );
+    (kind) => kind.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知のアングル種別です'),
+  );
 }

@@ -34,6 +34,7 @@ class StorageException implements Exception {
   final Object? cause;
 
   @override
-  String toString() =>
-      cause == null ? 'StorageException: $message' : 'StorageException: $message ($cause)';
+  String toString() => cause == null
+      ? 'StorageException: $message'
+      : 'StorageException: $message ($cause)';
 }

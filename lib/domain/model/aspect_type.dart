@@ -27,7 +27,13 @@ enum AspectType {
   opposition('opposition', fullCircleDegrees / 2, AspectCategory.major, 2, 8.0),
 
   // --- マイナー ---
-  semiSextile('semiSextile', fullCircleDegrees / 12, AspectCategory.minor, 12, 2.0),
+  semiSextile(
+    'semiSextile',
+    fullCircleDegrees / 12,
+    AspectCategory.minor,
+    12,
+    2.0,
+  ),
   semiSquare('semiSquare', fullCircleDegrees / 8, AspectCategory.minor, 8, 2.0),
   sesquiquadrate(
     'sesquiquadrate',
@@ -36,7 +42,13 @@ enum AspectType {
     8,
     2.0,
   ),
-  quincunx('quincunx', fullCircleDegrees * 5 / 12, AspectCategory.minor, 12, 3.0),
+  quincunx(
+    'quincunx',
+    fullCircleDegrees * 5 / 12,
+    AspectCategory.minor,
+    12,
+    3.0,
+  ),
 
   // --- 5 ハーモニック（Kepler 由来） ---
   decile('decile', fullCircleDegrees / 10, AspectCategory.harmonic5, 10, 1.5),
@@ -130,7 +142,7 @@ enum AspectType {
       values.where((type) => type.category == category).toList();
 
   static AspectType fromId(String id) => values.firstWhere(
-        (type) => type.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知のアスペクト種別です'),
-      );
+    (type) => type.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知のアスペクト種別です'),
+  );
 }

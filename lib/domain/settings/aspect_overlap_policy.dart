@@ -24,7 +24,7 @@ enum AspectOverlapPolicy {
       AspectOverlapPolicy.categoryPriority;
 
   static AspectOverlapPolicy fromId(String id) => values.firstWhere(
-        (policy) => policy.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知の重複解決方針です'),
-      );
+    (policy) => policy.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知の重複解決方針です'),
+  );
 }

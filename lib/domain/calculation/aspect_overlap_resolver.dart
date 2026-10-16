@@ -31,9 +31,8 @@ class ResolvedAspect {
   ChartPointRef get to => primary.to;
 
   @override
-  String toString() => hasOverlap
-      ? '$primary (+${alternatives.length} 候補)'
-      : primary.toString();
+  String toString() =>
+      hasOverlap ? '$primary (+${alternatives.length} 候補)' : primary.toString();
 }
 
 class AspectOverlapResolver {
@@ -50,7 +49,9 @@ class AspectOverlapResolver {
   List<ResolvedAspect> resolve(Iterable<Aspect> aspects) {
     final grouped = <(ChartPointRef, ChartPointRef), List<Aspect>>{};
     for (final aspect in aspects) {
-      grouped.putIfAbsent((aspect.from, aspect.to), () => <Aspect>[]).add(aspect);
+      grouped
+          .putIfAbsent((aspect.from, aspect.to), () => <Aspect>[])
+          .add(aspect);
     }
 
     final result = <ResolvedAspect>[];

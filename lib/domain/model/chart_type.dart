@@ -31,7 +31,7 @@ enum ChartType {
   bool get hasTargetDateTime => this != ChartType.natal;
 
   static ChartType fromId(String id) => values.firstWhere(
-        (type) => type.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知のチャート種別です'),
-      );
+    (type) => type.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知のチャート種別です'),
+  );
 }

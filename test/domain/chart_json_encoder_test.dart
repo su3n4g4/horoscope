@@ -190,11 +190,15 @@ void main() {
       expect(orbs['natal'], isNotEmpty);
     });
 
-    test('progressionYearLength は Phase 6 が未了なので null', () {
-      // 方式名を推測で先取りして書かない。
+    test('progressionYearLength は設定値が入る（D-13）', () {
+      // progressed を出力していなくても「どの方式で計算する設定か」は出す。
       final settings =
           mapOf(<HoroscopeChart>[natal])['settings'] as Map<String, Object?>;
-      expect(settings['progressionYearLength'], isNull);
+      expect(
+        settings['progressionYearLength'],
+        CalculationSettings.defaults().progressionYearLength.id,
+      );
+      expect(settings['progressionYearLength'], 'siderealYear');
     });
 
     test('出力範囲を狭めると enabled の一覧も狭まる', () {

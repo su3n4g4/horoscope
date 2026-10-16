@@ -29,7 +29,8 @@ enum HouseSystem {
   /// - `equal` は ASC から 30° ずつ等分するので、MC は第 10 カスプと一致しない
   ///
   /// この区別は MC / IC の在室ハウス決定に使う（docs/decisions.md の D-18）。
-  bool get isQuadrant => this != HouseSystem.wholeSign && this != HouseSystem.equal;
+  bool get isQuadrant =>
+      this != HouseSystem.wholeSign && this != HouseSystem.equal;
 
   static HouseSystem fromId(String id) =>
       values.firstWhere((system) => system.id == id);

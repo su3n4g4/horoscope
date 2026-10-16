@@ -18,10 +18,8 @@ const int maxHouseNumber = 12;
 const int houseCount = 12;
 
 class HouseCusp {
-  HouseCusp({
-    required this.house,
-    required double longitude,
-  }) : longitude = normalizeDegrees(longitude) {
+  HouseCusp({required this.house, required double longitude})
+    : longitude = normalizeDegrees(longitude) {
     if (house < minHouseNumber || house > maxHouseNumber) {
       throw ArgumentError.value(house, 'house', 'ハウス番号は 1〜12 です');
     }
@@ -42,7 +40,9 @@ class HouseCusp {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is HouseCusp && other.house == house && other.longitude == longitude;
+      other is HouseCusp &&
+          other.house == house &&
+          other.longitude == longitude;
 
   @override
   int get hashCode => Object.hash(house, longitude);

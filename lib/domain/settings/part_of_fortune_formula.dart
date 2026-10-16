@@ -32,11 +32,8 @@ enum PartOfFortuneFormula {
       PartOfFortuneFormula.dayNightSwitching;
 
   static PartOfFortuneFormula fromId(String id) => values.firstWhere(
-        (formula) => formula.id == id,
-        orElse: () => throw ArgumentError.value(
-          id,
-          'id',
-          '未知の Part of Fortune 方式です',
-        ),
-      );
+    (formula) => formula.id == id,
+    orElse: () =>
+        throw ArgumentError.value(id, 'id', '未知の Part of Fortune 方式です'),
+  );
 }

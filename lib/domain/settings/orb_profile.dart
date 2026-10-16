@@ -27,15 +27,11 @@ const double progressionOrbCapDegrees = 1.0;
 
 class OrbProfile {
   OrbProfile(Map<AspectType, double> orbs)
-      : _orbs = Map<AspectType, double>.unmodifiable(orbs) {
+    : _orbs = Map<AspectType, double>.unmodifiable(orbs) {
     for (final type in AspectType.values) {
       final orb = _orbs[type];
       if (orb == null) {
-        throw ArgumentError.value(
-          type.id,
-          'orbs',
-          '全アスペクト種別のオーブが必要です',
-        );
+        throw ArgumentError.value(type.id, 'orbs', '全アスペクト種別のオーブが必要です');
       }
       if (!orb.isFinite || orb <= 0.0) {
         throw ArgumentError.value(orb, 'orbs[${type.id}]', 'オーブは正の値です');
@@ -45,8 +41,8 @@ class OrbProfile {
 
   /// `astrology-reference` skill の既定オーブをそのまま使う。
   factory OrbProfile.natalDefaults() => OrbProfile(<AspectType, double>{
-        for (final type in AspectType.values) type: type.defaultOrbDegrees,
-      });
+    for (final type in AspectType.values) type: type.defaultOrbDegrees,
+  });
 
   /// ネイタルと等倍。
   ///
@@ -56,11 +52,11 @@ class OrbProfile {
 
   /// ネイタルを [progressionOrbCapDegrees] で頭打ちにする。
   factory OrbProfile.progressionDefaults() => OrbProfile(<AspectType, double>{
-        for (final type in AspectType.values)
-          type: type.defaultOrbDegrees < progressionOrbCapDegrees
-              ? type.defaultOrbDegrees
-              : progressionOrbCapDegrees,
-      });
+    for (final type in AspectType.values)
+      type: type.defaultOrbDegrees < progressionOrbCapDegrees
+          ? type.defaultOrbDegrees
+          : progressionOrbCapDegrees,
+  });
 
   final Map<AspectType, double> _orbs;
 
@@ -85,8 +81,7 @@ class OrbProfile {
   OrbProfile withCategoryOrb(AspectType sample, double degrees) {
     return OrbProfile(<AspectType, double>{
       ..._orbs,
-      for (final type in AspectType.inCategory(sample.category))
-        type: degrees,
+      for (final type in AspectType.inCategory(sample.category)) type: degrees,
     });
   }
 
@@ -101,9 +96,9 @@ class OrbProfile {
   }
 
   @override
-  int get hashCode => Object.hashAll(
-        <double>[for (final type in AspectType.values) _orbs[type]!],
-      );
+  int get hashCode => Object.hashAll(<double>[
+    for (final type in AspectType.values) _orbs[type]!,
+  ]);
 }
 
 /// チャート種別ごとのオーブプロファイルの束。
@@ -118,10 +113,10 @@ class OrbProfiles {
   });
 
   factory OrbProfiles.defaults() => OrbProfiles(
-        natal: OrbProfile.natalDefaults(),
-        transit: OrbProfile.transitDefaults(),
-        progressed: OrbProfile.progressionDefaults(),
-      );
+    natal: OrbProfile.natalDefaults(),
+    transit: OrbProfile.transitDefaults(),
+    progressed: OrbProfile.progressionDefaults(),
+  );
 
   final OrbProfile natal;
   final OrbProfile transit;
@@ -132,28 +127,28 @@ class OrbProfiles {
   /// クロスチャートでは「外側」のチャート種別のものを使う。
   /// ネイタル × トランジットならトランジット用。
   OrbProfile forChart(ChartType chartType) => switch (chartType) {
-        ChartType.natal => natal,
-        ChartType.transit => transit,
-        ChartType.progressed => progressed,
-      };
+    ChartType.natal => natal,
+    ChartType.transit => transit,
+    ChartType.progressed => progressed,
+  };
 
   OrbProfiles withProfile(ChartType chartType, OrbProfile profile) {
     return switch (chartType) {
       ChartType.natal => OrbProfiles(
-          natal: profile,
-          transit: transit,
-          progressed: progressed,
-        ),
+        natal: profile,
+        transit: transit,
+        progressed: progressed,
+      ),
       ChartType.transit => OrbProfiles(
-          natal: natal,
-          transit: profile,
-          progressed: progressed,
-        ),
+        natal: natal,
+        transit: profile,
+        progressed: progressed,
+      ),
       ChartType.progressed => OrbProfiles(
-          natal: natal,
-          transit: transit,
-          progressed: profile,
-        ),
+        natal: natal,
+        transit: transit,
+        progressed: profile,
+      ),
     };
   }
 }

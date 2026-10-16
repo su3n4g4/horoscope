@@ -27,10 +27,11 @@ class DisplaySettings {
   /// `AspectFilter.defaults()` 側は全カテゴリ有効のまま。あちらは
   /// 「絞り込みをしていない素の状態」で、一覧や AI 出力の基準になる。
   factory DisplaySettings.defaults() => DisplaySettings(
-        pointFilter: PointDisplayFilter.defaults(),
-        aspectFilter: AspectFilter.defaults()
-            .withCategories(const <AspectCategory>[AspectCategory.major]),
-      );
+    pointFilter: PointDisplayFilter.defaults(),
+    aspectFilter: AspectFilter.defaults().withCategories(const <AspectCategory>[
+      AspectCategory.major,
+    ]),
+  );
 
   final PointDisplayFilter pointFilter;
   final AspectFilter aspectFilter;

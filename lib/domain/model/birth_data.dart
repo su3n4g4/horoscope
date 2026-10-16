@@ -110,17 +110,18 @@ class BirthData {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        localWallClock,
-        timeZoneId,
-        placeName,
-        latitude,
-        longitude,
-      );
+    id,
+    name,
+    localWallClock,
+    timeZoneId,
+    placeName,
+    latitude,
+    longitude,
+  );
 
   @override
-  String toString() => 'BirthData(id: $id, name: $name, '
+  String toString() =>
+      'BirthData(id: $id, name: $name, '
       'localWallClock: $localWallClock, timeZoneId: $timeZoneId, '
       'placeName: $placeName, latitude: $latitude, longitude: $longitude)';
 }

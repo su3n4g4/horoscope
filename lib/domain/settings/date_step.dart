@@ -29,9 +29,9 @@ enum DateStep {
   static const DateStep defaultStep = DateStep.day;
 
   static DateStep fromId(String id) => values.firstWhere(
-        (step) => step.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知の移動単位です'),
-      );
+    (step) => step.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知の移動単位です'),
+  );
 
   /// [fromUtc] を [steps] 個ぶん進めた日時（UTC）。
   ///

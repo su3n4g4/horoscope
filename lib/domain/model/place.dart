@@ -68,8 +68,7 @@ class Place {
   String get displayName => nameJa ?? name;
 
   /// 同名の地点を見分けるための補足。例: `Miyagi, Japan`
-  String get qualifier =>
-      admin1.isEmpty ? country : '$admin1, $country';
+  String get qualifier => admin1.isEmpty ? country : '$admin1, $country';
 
   /// [BirthData.placeName] に入れる文字列。
   ///

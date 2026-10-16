@@ -14,8 +14,7 @@ import '../model/place.dart';
 const int defaultPlaceSearchLimit = 30;
 
 class PlaceCatalog {
-  PlaceCatalog(List<Place> places)
-      : places = List<Place>.unmodifiable(places);
+  PlaceCatalog(List<Place> places) : places = List<Place>.unmodifiable(places);
 
   /// 収録されている全地点。**検索で絞った結果とは別物。**
   final List<Place> places;
@@ -43,9 +42,7 @@ class PlaceCatalog {
       return byScore != 0 ? byScore : a.$2.compareTo(b.$2);
     });
 
-    return <Place>[
-      for (final entry in scored.take(limit)) entry.$3,
-    ];
+    return <Place>[for (final entry in scored.take(limit)) entry.$3];
   }
 
   /// 一致の強さ。小さいほど強い。合わなければ null。

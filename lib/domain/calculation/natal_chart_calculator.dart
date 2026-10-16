@@ -35,9 +35,9 @@ class NatalChartCalculator {
     required EphemerisGateway gateway,
     HouseCalculator houseCalculator = const HouseCalculator(),
     PointCalculator pointCalculator = const PointCalculator(),
-  })  : _gateway = gateway,
-        _houseCalculator = houseCalculator,
-        _pointCalculator = pointCalculator;
+  }) : _gateway = gateway,
+       _houseCalculator = houseCalculator,
+       _pointCalculator = pointCalculator;
 
   final EphemerisGateway _gateway;
   final HouseCalculator _houseCalculator;

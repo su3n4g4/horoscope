@@ -87,6 +87,7 @@ class Aspect {
   int get hashCode => Object.hash(from, to, type, actualSeparation);
 
   @override
-  String toString() => '$from ${type.id} $to '
+  String toString() =>
+      '$from ${type.id} $to '
       '(orb ${orb.toStringAsFixed(4)}°)';
 }

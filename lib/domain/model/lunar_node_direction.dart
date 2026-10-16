@@ -27,7 +27,7 @@ enum LunarNodeDirection {
       this == north ? LunarNodeDirection.south : LunarNodeDirection.north;
 
   static LunarNodeDirection fromId(String id) => values.firstWhere(
-        (direction) => direction.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知のノードの向きです'),
-      );
+    (direction) => direction.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知のノードの向きです'),
+  );
 }

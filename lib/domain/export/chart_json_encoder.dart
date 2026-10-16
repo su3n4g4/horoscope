@@ -133,10 +133,9 @@ class ChartJsonEncoder {
         if (scope.points.enabledAsteroids.contains(type)) type.id,
     ],
     'zodiac': settings.zodiac.id,
-    // **Phase 6 が未了なので null。** 1 年の長さの enum（`D-13`）がまだ無く、
-    // progressed も出力していない。推測した方式名を書くより、
-    // 「まだ無い」と出すほうが受け取った側を誤らせない。
-    'progressionYearLength': null,
+    // progressed を出力していなくても方式は出す。設定値そのものなので、
+    // 「どの方式で計算する設定だったか」は後から解釈に要る。
+    'progressionYearLength': settings.progressionYearLength.id,
   };
 
   // ------------------------------------------------------------------

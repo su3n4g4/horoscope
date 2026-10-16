@@ -41,7 +41,7 @@ enum LilithType {
   ];
 
   static LilithType fromId(String id) => values.firstWhere(
-        (type) => type.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知の Lilith 方式です'),
-      );
+    (type) => type.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知の Lilith 方式です'),
+  );
 }

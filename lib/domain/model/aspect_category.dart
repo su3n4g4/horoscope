@@ -24,7 +24,7 @@ enum AspectCategory {
   final int priority;
 
   static AspectCategory fromId(String id) => values.firstWhere(
-        (category) => category.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知の分類です'),
-      );
+    (category) => category.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知の分類です'),
+  );
 }

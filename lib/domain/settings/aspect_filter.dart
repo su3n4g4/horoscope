@@ -82,10 +82,10 @@ class AspectFilter {
       aspects.where(allows).toList(growable: false);
 
   AspectFilter withCategories(List<AspectCategory> categories) => AspectFilter(
-        enabledCategories: categories,
-        disabledTypes: disabledTypes,
-        includeSensitivePointPairs: includeSensitivePointPairs,
-      );
+    enabledCategories: categories,
+    disabledTypes: disabledTypes,
+    includeSensitivePointPairs: includeSensitivePointPairs,
+  );
 
   AspectFilter withTypeEnabled(AspectType type, bool enabled) {
     final next = <AspectType>{...disabledTypes};
@@ -102,10 +102,10 @@ class AspectFilter {
   }
 
   AspectFilter withSensitivePointPairs(bool include) => AspectFilter(
-        enabledCategories: enabledCategories,
-        disabledTypes: disabledTypes,
-        includeSensitivePointPairs: include,
-      );
+    enabledCategories: enabledCategories,
+    disabledTypes: disabledTypes,
+    includeSensitivePointPairs: include,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -117,10 +117,10 @@ class AspectFilter {
 
   @override
   int get hashCode => Object.hash(
-        includeSensitivePointPairs,
-        Object.hashAllUnordered(enabledCategories),
-        Object.hashAllUnordered(disabledTypes),
-      );
+    includeSensitivePointPairs,
+    Object.hashAllUnordered(enabledCategories),
+    Object.hashAllUnordered(disabledTypes),
+  );
 
   /// 順序を問わず同じ要素か。カテゴリの並びは表示順でしかない。
   static bool _sameItems<T>(Iterable<T> a, Iterable<T> b) {

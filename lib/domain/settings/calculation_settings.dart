@@ -13,6 +13,7 @@ import 'lilith_type.dart';
 import 'lunar_node_type.dart';
 import 'orb_profile.dart';
 import 'part_of_fortune_formula.dart';
+import 'progression_year_length.dart';
 
 class CalculationSettings {
   const CalculationSettings({
@@ -22,16 +23,17 @@ class CalculationSettings {
     required this.partOfFortuneFormula,
     required this.orbProfiles,
     this.zodiac = Zodiac.tropical,
+    this.progressionYearLength = ProgressionYearLength.defaultLength,
   });
 
   /// docs/decisions.md で確定した既定値。
   factory CalculationSettings.defaults() => CalculationSettings(
-        houseSystem: HouseSystem.defaultSystem,
-        lunarNodeType: LunarNodeType.defaultType,
-        lilithType: LilithType.defaultType,
-        partOfFortuneFormula: PartOfFortuneFormula.defaultFormula,
-        orbProfiles: OrbProfiles.defaults(),
-      );
+    houseSystem: HouseSystem.defaultSystem,
+    lunarNodeType: LunarNodeType.defaultType,
+    lilithType: LilithType.defaultType,
+    partOfFortuneFormula: PartOfFortuneFormula.defaultFormula,
+    orbProfiles: OrbProfiles.defaults(),
+  );
 
   final HouseSystem houseSystem;
   final LunarNodeType lunarNodeType;
@@ -40,6 +42,9 @@ class CalculationSettings {
   final OrbProfiles orbProfiles;
   final Zodiac zodiac;
 
+  /// セカンダリー・プログレスの 1 年の長さ（`D-13`、既定は恒星年）。
+  final ProgressionYearLength progressionYearLength;
+
   CalculationSettings copyWith({
     HouseSystem? houseSystem,
     LunarNodeType? lunarNodeType,
@@ -47,6 +52,7 @@ class CalculationSettings {
     PartOfFortuneFormula? partOfFortuneFormula,
     OrbProfiles? orbProfiles,
     Zodiac? zodiac,
+    ProgressionYearLength? progressionYearLength,
   }) {
     return CalculationSettings(
       houseSystem: houseSystem ?? this.houseSystem,
@@ -55,6 +61,8 @@ class CalculationSettings {
       partOfFortuneFormula: partOfFortuneFormula ?? this.partOfFortuneFormula,
       orbProfiles: orbProfiles ?? this.orbProfiles,
       zodiac: zodiac ?? this.zodiac,
+      progressionYearLength:
+          progressionYearLength ?? this.progressionYearLength,
     );
   }
 }

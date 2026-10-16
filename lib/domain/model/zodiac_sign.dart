@@ -63,9 +63,9 @@ enum ZodiacSign {
   bool contains(double longitude) => of(longitude) == this;
 
   static ZodiacSign fromId(String id) => values.firstWhere(
-        (sign) => sign.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知のサイン ID です'),
-      );
+    (sign) => sign.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知のサイン ID です'),
+  );
 
   /// 正規化済みの黄経からサイン番号（0 = aries 〜 11 = pisces）を求める。
   ///

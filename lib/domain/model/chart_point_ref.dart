@@ -22,10 +22,8 @@ class ChartPointRef {
   /// 空文字の検査は [assert] にとどめる。この型はアスペクト計算が内部で大量に
   /// 生成するものであり、利用者入力を受け取る [BirthData] とは検証の性格が違う。
   /// 「内部 ID に日本語を混ぜない」規約はテストで機械的に検査する。
-  const ChartPointRef({
-    required this.chartType,
-    required this.pointId,
-  }) : assert(pointId != '', 'pointId は空にできません');
+  const ChartPointRef({required this.chartType, required this.pointId})
+    : assert(pointId != '', 'pointId は空にできません');
 
   /// 計算エンジンに問い合わせる天体から組み立てる。
   ///

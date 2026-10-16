@@ -32,9 +32,9 @@ enum ChartPointGroup {
   final String id;
 
   static ChartPointGroup fromId(String id) => values.firstWhere(
-        (group) => group.id == id,
-        orElse: () => throw ArgumentError.value(id, 'id', '未知の表示グループです'),
-      );
+    (group) => group.id == id,
+    orElse: () => throw ArgumentError.value(id, 'id', '未知の表示グループです'),
+  );
 }
 
 /// この感受点が属する表示グループ。常に表示する点では null。
@@ -65,17 +65,17 @@ class PointDisplayFilter {
   /// 小惑星・Vertex は既定で隠す。円に載る点が増えるとラベルが重なって
   /// 読めなくなるため、初期状態を軽くして必要なものを足す方向にする。
   factory PointDisplayFilter.defaults() => const PointDisplayFilter(
-        enabledGroups: <ChartPointGroup>{
-          ChartPointGroup.majorPlanets,
-          ChartPointGroup.nodes,
-        },
-      );
+    enabledGroups: <ChartPointGroup>{
+      ChartPointGroup.majorPlanets,
+      ChartPointGroup.nodes,
+    },
+  );
 
   /// すべて表示する。一覧画面の既定（Phase 7）。
   factory PointDisplayFilter.all() => PointDisplayFilter(
-        enabledGroups: ChartPointGroup.values.toSet(),
-        enabledAsteroids: AsteroidType.values.toSet(),
-      );
+    enabledGroups: ChartPointGroup.values.toSet(),
+    enabledAsteroids: AsteroidType.values.toSet(),
+  );
 
   final Set<ChartPointGroup> enabledGroups;
 
@@ -135,9 +135,9 @@ class PointDisplayFilter {
 
   @override
   int get hashCode => Object.hash(
-        Object.hashAllUnordered(enabledGroups),
-        Object.hashAllUnordered(enabledAsteroids),
-      );
+    Object.hashAllUnordered(enabledGroups),
+    Object.hashAllUnordered(enabledAsteroids),
+  );
 
   static bool _sameSet<T>(Set<T> a, Set<T> b) =>
       a.length == b.length && a.containsAll(b);

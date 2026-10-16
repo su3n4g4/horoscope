@@ -85,7 +85,7 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 | `enabledPoints` | string[] | 有効な感受点の内部 ID |
 | `enabledAsteroids` | string[] | 有効な小惑星の内部 ID |
 | `zodiac` | string | `tropical` / `sidereal` |
-| `progressionYearLength` | string \| null | `siderealYear` / `tropicalYear` / `julianYear`。Phase 6 が未了のうちは null |
+| `progressionYearLength` | string | `siderealYear` / `tropicalYear` / `julianYear` |
 
 > `zodiac` と `progressionYearLength` は要件定義の一覧には無いが、
 > 「どの方式を使ったかを出力に含める」という要求に該当するため追加した。
@@ -107,11 +107,9 @@ JSON には出ない。これはテストで機械的に確認する（Phase 8 �
 `enabledAspectTypes` / `enabledPoints` / `enabledAsteroids` は
 **AI 出力設定の値を入れる**（チャートの表示フィルタではない）。
 
-**未実装の方式は推測で埋めない。** Phase 6 が未了のうち
-`progressionYearLength` は **null**（1 年の長さの enum がまだ無く、
-`charts` に progressed も入らない）。方式名を先取りして書くより、
-「まだ無い」と出すほうが受け取った側を誤らせない。
-`orbProfiles.progressed` は既定値を出す（`OrbProfile.progressionDefaults()`）。
+`progressionYearLength` と `orbProfiles.progressed` は、**`charts` に
+progressed が入っていなくても設定値を出す。** 「どの方式で計算する設定だったか」
+は後からの解釈に要る。progressed の出力自体は Phase 6 の残りで足す。
 
 ### charts の各要素
 

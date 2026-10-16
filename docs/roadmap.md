@@ -295,8 +295,9 @@ Phase 5
 
 ### タスク
 
-- [ ] `SecondaryProgressionCalculator` — progressed date の算出
-- [ ] 1 年の長さの方式（恒星年 / トロピカル年 / ユリウス年）を設定可能にする
+- [x] `SecondaryProgressionCalculator` — progressed date の算出
+- [x] 1 年の長さの方式（恒星年 / トロピカル年 / ユリウス年）を設定可能にする
+      — `ProgressionYearLength`。`CalculationSettings` に持たせ、AI 出力にも出る
 - [ ] progressed date に対して改めてエンジンへ問い合わせる（近似式を使わない）
 - [ ] 二重円描画（内側 Natal / 外側 Progressed）
 - [ ] 対象日の操作（Transit と同じ操作体系）
@@ -312,6 +313,32 @@ Phase 5
 - progressed date が年長の方式によって変わり、使用した方式が出力に含まれる
 - Progressed Moon がエンジン経由で計算されている（近似式が使われていない）
 - 期待されるテスト: `test/domain/secondary_progression_test.dart`
+
+**進捗**（2026-10-16）: progressed date の算出と年長の設定まで。
+換算則は純粋な日時演算なのでエンジン不要で、
+`test/domain/secondary_progression_test.dart` で検証済み（13 件）。
+
+残りに着手する前に 2 点の確認が要る。
+
+- **progressed の天体に在室ハウスを持たせるか。** `D-14` は
+  「progressed アングル・ハウスを扱わない」だが、これは
+  **progressed 自身のハウス分割**の話。`D-22` で「トランジットはネイタルの
+  ハウスで読む」と決めたので、progressed も同じにできる（機構は既にある）。
+  どちらにしても `HoroscopeChart` が**カスプを持たないチャート**を
+  許す形にする必要がある（いまは 12 件必須）
+- **実機プローブが要る。** fixture に記録があるのは natal と transit の
+  2 瞬間だけで、progressed date の瞬間は無い。基準チャートで
+  対象日時 2026-10-16T12:00Z の progressed date は
+  **出生 + 32.694957 日**（恒星年）。組み立てのロジックは
+  `SyntheticEphemerisGateway` で検証できるが、**実際の天体位置の検証は
+  プローブでこの瞬間を採取してから**になる
+
+**`astrology-reference` skill の記述との食い違いを 1 件検出した。**
+skill とこの判断（`D-13` の「意味」）は「年長の差は数十年の進行で数時間、
+Progressed Moon で 0.5° 程度」と書いているが、式から導くと
+**32 年の進行で 1.83 分（月の移動 0.0165°）**。0.5° に達するには
+約 991 年の経過が必要。桁が 2 つ違う。記述に合わせて式を変えてはいないので、
+**skill と `D-13` の記述の訂正が必要**（値そのものは skill の表どおり）。
 
 ### 要判断
 
