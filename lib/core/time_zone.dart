@@ -106,10 +106,7 @@ class TimeZoneService {
   }
 
   /// UTC を [zoneId] のローカル時刻へ変換する。
-  static tz.TZDateTime toZone({
-    required String zoneId,
-    required DateTime utc,
-  }) {
+  static tz.TZDateTime toZone({required String zoneId, required DateTime utc}) {
     ensureInitialized();
     if (!utc.isUtc) {
       throw ArgumentError.value(utc, 'utc', 'UTC の DateTime である必要があります');

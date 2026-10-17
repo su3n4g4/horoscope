@@ -17,16 +17,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/overlay_providers.dart';
 import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/aspect_category.dart';
-import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
 import 'point_labels.dart';
-import 'transit_controls.dart';
+import 'target_date_controls.dart';
 
 Future<void> showAspectListSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -47,15 +47,15 @@ class AspectListSheet extends ConsumerWidget {
 
     final aspects = ref.watch(listedAspectsProvider);
     final crossChart = ref.watch(listedCrossChartAspectsProvider);
-    final transit = ref.watch(transitChartProvider).valueOrNull;
+    final overlay = ref.watch(overlayChartProvider).valueOrNull;
 
-    // ネイタルぶんとトランジットぶんを 1 本のリストにするが、
+    // ネイタルぶんと重ねたチャートぶんを 1 本のリストにするが、
     // **見出しで区切って混ざらないようにする。**
     final rows = <Widget>[
       for (final aspect in aspects) _AspectRow(chart: chart, aspect: aspect),
       if (crossChart.isNotEmpty) const _CrossChartHeading(),
       for (final aspect in crossChart)
-        _AspectRow(chart: chart, aspect: aspect, outerChart: transit),
+        _AspectRow(chart: chart, aspect: aspect, outerChart: overlay),
     ];
 
     return SafeArea(
@@ -86,7 +86,7 @@ class AspectListSheet extends ConsumerWidget {
   }
 }
 
-/// トランジットぶんの区切り。**どの日時のトランジットかを必ず書く。**
+/// 重ねたチャートぶんの区切り。**どの日時の配置かを必ず書く。**
 class _CrossChartHeading extends ConsumerWidget {
   const _CrossChartHeading();
 
@@ -95,6 +95,9 @@ class _CrossChartHeading extends ConsumerWidget {
     final theme = Theme.of(context);
     final birthData = ref.watch(birthDataProvider);
     final targetUtc = ref.watch(targetDateTimeProvider);
+    final overlayType = ref.watch(overlayChartTypeProvider);
+    if (overlayType == null) return const SizedBox.shrink();
+    final overlayLabel = labelOfChartType(overlayType);
 
     final when = birthData == null
         ? ''
@@ -105,7 +108,7 @@ class _CrossChartHeading extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Text(
-        'トランジットとのアスペクト$when　／　T 付きがトランジット側',
+        '$overlayLabelとのアスペクト$when　／　T 付きが$overlayLabel側',
         style: theme.textTheme.labelMedium,
       ),
     );
@@ -117,14 +120,14 @@ class _SheetHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // トランジットぶんは、一覧に出しているときだけ分母にも足す。
+    // 重ねたチャートぶんは、一覧に出しているときだけ分母にも足す。
     final listedCrossChart = ref.watch(listedCrossChartAspectsProvider);
     final count =
         ref.watch(listedAspectsProvider).length + listedCrossChart.length;
     final total =
         (ref.watch(natalChartProvider).valueOrNull?.aspects.length ?? 0) +
-        (ref.watch(aspectListIncludeTransitProvider) &&
-                ref.watch(selectedChartTypeProvider) == ChartType.transit
+        (ref.watch(aspectListIncludeOverlayProvider) &&
+                ref.watch(overlayChartTypeProvider) != null
             ? ref.watch(crossChartAspectsProvider).length
             : 0);
 
@@ -222,15 +225,15 @@ class _ScopeSwitches extends ConsumerWidget {
             ref.read(aspectListVisibleOnlyProvider.notifier).state = enabled;
           },
         ),
-        // **トランジット表示のときだけ出す。** ネイタルを見ているときに
-        // トランジットの切替があっても使い道がない。
-        if (ref.watch(selectedChartTypeProvider) == ChartType.transit)
+        // **重ねているときだけ出す。** ネイタルを見ているときに
+        // 重ねたチャートの切替があっても使い道がない。
+        if (ref.watch(overlayChartTypeProvider) case final overlayType?)
           SwitchListTile(
             dense: true,
-            title: const Text('トランジットとのアスペクト'),
-            value: ref.watch(aspectListIncludeTransitProvider),
+            title: Text('${labelOfChartType(overlayType)}とのアスペクト'),
+            value: ref.watch(aspectListIncludeOverlayProvider),
             onChanged: (enabled) {
-              ref.read(aspectListIncludeTransitProvider.notifier).state =
+              ref.read(aspectListIncludeOverlayProvider.notifier).state =
                   enabled;
             },
           ),
@@ -270,7 +273,7 @@ class _AspectRow extends ConsumerWidget {
     final to = aspect.isCrossChart
         ? outerChart?.pointById(aspect.to.pointId)
         : chart.pointById(aspect.to.pointId);
-    // T はトランジット側の印。区切りの見出しが流れても読み分けられる。
+    // T は重ねたチャート側の印。区切りの見出しが流れても読み分けられる。
     final toPrefix = aspect.isCrossChart ? 'T ' : '';
 
     return ListTile(

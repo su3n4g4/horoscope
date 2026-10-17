@@ -31,7 +31,9 @@ class BirthDataForm extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(restoreSavedStateProvider).when(
+    return ref
+        .watch(restoreSavedStateProvider)
+        .when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(child: CircularProgressIndicator()),
@@ -41,9 +43,7 @@ class BirthDataForm extends ConsumerWidget {
             children: <Widget>[
               Text(
                 '保存済みの出生情報を読み込めませんでした。入力して保存できます。',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
               const SizedBox(height: 12),
               const _BirthDataFields(),
@@ -118,13 +118,8 @@ class _BirthDataFieldsState extends ConsumerState<_BirthDataFields> {
     super.dispose();
   }
 
-  DateTime get _wallClock => DateTime(
-        _date.year,
-        _date.month,
-        _date.day,
-        _time.hour,
-        _time.minute,
-      );
+  DateTime get _wallClock =>
+      DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
 
   /// タイムゾーンの実在と、DST による曖昧さを調べる。
   void _checkTimeZone() {
@@ -192,9 +187,9 @@ class _BirthDataFieldsState extends ConsumerState<_BirthDataFields> {
     await repository.save(birthData);
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('出生情報を保存しました')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('出生情報を保存しました')));
   }
 
   @override
@@ -225,9 +220,7 @@ class _BirthDataFieldsState extends ConsumerState<_BirthDataFields> {
                       _checkTimeZone();
                     }
                   },
-                  child: Text(
-                    '${_date.year}年${_date.month}月${_date.day}日',
-                  ),
+                  child: Text('${_date.year}年${_date.month}月${_date.day}日'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -328,10 +321,7 @@ class _BirthDataFieldsState extends ConsumerState<_BirthDataFields> {
             ],
           ),
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _save,
-            child: const Text('保存してチャートを計算'),
-          ),
+          FilledButton(onPressed: _save, child: const Text('保存してチャートを計算')),
         ],
       ),
     );

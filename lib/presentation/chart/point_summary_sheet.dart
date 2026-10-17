@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
+import '../../application/overlay_providers.dart';
 import '../../application/transit_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
@@ -20,7 +21,7 @@ import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
 import 'aspect_list_sheet.dart';
 import 'point_labels.dart';
-import 'transit_controls.dart';
+import 'target_date_controls.dart';
 
 class PointSummarySheet extends ConsumerWidget {
   const PointSummarySheet({
@@ -220,12 +221,12 @@ class _AspectSection extends StatelessWidget {
   }
 }
 
-/// クロスチャートの見出し。**どの日時のトランジットかを必ず書く。**
+/// クロスチャートの見出し。**どの日時の配置かを必ず書く。**
 ///
 /// 対象日時を書かないと、いつの配置に対するアスペクトなのか分からない。
 ///
 /// 見出しは**相手側のチャート**を指す。ネイタルの天体を選んだなら相手は
-/// トランジット、トランジットの天体を選んだなら相手はネイタル。
+/// 重ねているチャート（トランジット / progressed）、その逆ならネイタル。
 class _CrossChartSectionTitle extends ConsumerWidget {
   const _CrossChartSectionTitle({required this.selected});
 
@@ -240,9 +241,12 @@ class _CrossChartSectionTitle extends ConsumerWidget {
     final when = birthData == null
         ? ''
         : '（${formatTargetDateTime(targetUtc: targetUtc, zoneId: birthData.timeZoneId)} 時点）';
-    final counterpart = selected.chartType == ChartType.natal
-        ? 'トランジット'
-        : 'ネイタル';
+    // 相手はもう一方の環にいる。ネイタルを選んだなら重ねているチャート。
+    final overlayType = ref.watch(overlayChartTypeProvider);
+    if (overlayType == null) return const SizedBox.shrink();
+    final counterpart = labelOfChartType(
+      selected.chartType == ChartType.natal ? overlayType : ChartType.natal,
+    );
 
     return Text('$counterpartとのアスペクト$when', style: theme.textTheme.labelMedium);
   }

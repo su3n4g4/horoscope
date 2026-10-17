@@ -18,15 +18,16 @@ class FileBirthDataRepository implements BirthDataRepository {
   FileBirthDataRepository({
     required Directory directory,
     BirthDataMapper mapper = const BirthDataMapper(),
-  })  : _directory = directory,
-        _mapper = mapper;
+  }) : _directory = directory,
+       _mapper = mapper;
 
   final Directory _directory;
   final BirthDataMapper _mapper;
 
   static const String fileName = 'birth_data.json';
 
-  File get _file => File('${_directory.path}${Platform.pathSeparator}$fileName');
+  File get _file =>
+      File('${_directory.path}${Platform.pathSeparator}$fileName');
 
   @override
   Future<List<BirthData>> loadAll() async {
@@ -83,12 +84,10 @@ class FileBirthDataRepository implements BirthDataRepository {
   @override
   Future<void> delete(String id) async {
     final current = await loadAll();
-    await _writeAll(
-      <BirthData>[
-        for (final existing in current)
-          if (existing.id != id) existing,
-      ],
-    );
+    await _writeAll(<BirthData>[
+      for (final existing in current)
+        if (existing.id != id) existing,
+    ]);
   }
 
   Future<void> _writeAll(List<BirthData> entries) async {

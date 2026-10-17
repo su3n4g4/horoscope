@@ -17,6 +17,7 @@ import '../../domain/settings/lilith_type.dart';
 import '../../domain/settings/lunar_node_type.dart';
 import '../../domain/settings/part_of_fortune_formula.dart';
 import '../../domain/settings/point_display_filter.dart';
+import '../../domain/settings/progression_year_length.dart';
 
 /// アスペクト種別の日本語表示名。
 const Map<AspectType, String> aspectTypeLabelsJa = {
@@ -237,3 +238,14 @@ const Map<DateStep, String> dateStepLabelsJa = {
 };
 
 String labelOfDateStep(DateStep step) => dateStepLabelsJa[step] ?? step.id;
+
+/// セカンダリー・プログレスの 1 年の長さの日本語表示名（`D-13`）。
+const Map<ProgressionYearLength, String> progressionYearLengthLabelsJa =
+    <ProgressionYearLength, String>{
+      ProgressionYearLength.siderealYear: '恒星年',
+      ProgressionYearLength.tropicalYear: 'トロピカル年',
+      ProgressionYearLength.julianYear: 'ユリウス年',
+    };
+
+String labelOfProgressionYearLength(ProgressionYearLength yearLength) =>
+    progressionYearLengthLabelsJa[yearLength] ?? yearLength.id;

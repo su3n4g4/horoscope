@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
-import '../../application/transit_providers.dart';
+import '../../application/overlay_providers.dart';
 import '../../core/angle.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/chart_point.dart';
@@ -59,18 +59,21 @@ class AspectDetailSheet extends ConsumerWidget {
 
     // 点はそれぞれ自分のチャートから引く。同じ ID の点が両方にあるので、
     // ネイタルから引くと別の瞬間の位置を出してしまう。
-    final transit = ref.watch(transitChartProvider).valueOrNull;
+    // 重ねているチャート（トランジット / progressed）。
+    final overlay = ref.watch(overlayChartProvider).valueOrNull;
     HoroscopeChart? chartOf(ChartPointRef target) => switch (target.chartType) {
       ChartType.natal => chart,
-      ChartType.transit => transit,
-      ChartType.progressed => null,
+      ChartType.transit =>
+        overlay?.chartType == ChartType.transit ? overlay : null,
+      ChartType.progressed =>
+        overlay?.chartType == ChartType.progressed ? overlay : null,
     };
 
     // 同じペアに同時に成立した他の種別（120° は Trine でもあり
     // Trinovile でもある）。主を選ばずそのまま並べる。
     final samePair =
         (aspect.isCrossChart
-                ? (transit?.crossChartAspects ?? const <Aspect>[])
+                ? (overlay?.crossChartAspects ?? const <Aspect>[])
                       .where(
                         (other) =>
                             other.from == aspect.from && other.to == aspect.to,

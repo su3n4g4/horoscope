@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/export_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
+import 'package:horoscope/application/overlay_providers.dart';
+import 'package:horoscope/application/progression_providers.dart';
 import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/calculation/house_calculator.dart';
@@ -29,6 +31,9 @@ import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
 import 'package:horoscope/presentation/chart/ai_export_scope_sheet.dart';
+import 'package:horoscope/presentation/chart/aspect_list_sheet.dart';
+import 'package:horoscope/presentation/chart/point_labels.dart';
+import 'package:horoscope/presentation/l10n/astrology_labels.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
 import 'package:horoscope/presentation/chart/point_summary_sheet.dart';
 
@@ -155,17 +160,86 @@ void main() {
       final transit = await container.read(transitChartProvider.future);
       expect(transit, isNotNull);
       expect(transit!.chartType, ChartType.transit);
-      expect(container.read(visibleTransitPointsProvider), isNotEmpty);
+      expect(container.read(visibleOverlayPointsProvider), isNotEmpty);
       expect(find.textContaining('実装します'), findsNothing);
     });
 
-    testWidgets('プログレスはまだ未実装の案内', (tester) async {
-      await pumpChartPage(tester, birthData: buildBirthData());
+    testWidgets('プログレスを選ぶと二重円になる', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
 
       await tester.tap(find.text('プログレス'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('実装します'), findsOneWidget);
+      final progressed = await container.read(progressedChartProvider.future);
+      expect(progressed, isNotNull);
+      // 外側の環に progressed の天体が載る。
+      expect(container.read(visibleOverlayPointsProvider), isNotEmpty);
+      expect(container.read(overlayChartTypeProvider), ChartType.progressed);
+      expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('プログレスでは進行日時を出す', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.text('プログレス'));
+      await tester.pumpAndSettle();
+      await container.read(progressedChartProvider.future);
+      await tester.pumpAndSettle();
+
+      // **対象日時とは別物なので必ず出す。**
+      expect(find.textContaining('進行日時'), findsOneWidget);
+      // 使った年長の方式も書く（D-13）。
+      expect(find.textContaining('恒星年'), findsOneWidget);
+    });
+
+    testWidgets('プログレスの移動単位は 1 年から始まる', (tester) async {
+      // 1 日単位では進行が約 4 分しか動かず、操作が効かないように見える。
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.text('プログレス'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(dateStepProvider(ChartType.progressed)),
+        DateStep.year,
+      );
+      expect(container.read(dateStepProvider(ChartType.transit)), DateStep.day);
+      expect(find.byTooltip('1年次へ'), findsOneWidget);
+    });
+
+    testWidgets('プログレスの天体を選ぶとネイタルのハウスで書く（D-24）', (tester) async {
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+      );
+
+      await tester.tap(find.text('プログレス'));
+      await tester.pumpAndSettle();
+
+      final natal = await container.read(natalChartProvider.future);
+      final progressed = await container.read(progressedChartProvider.future);
+      final sun = progressed!.planetOf(EphemerisBody.sun)!;
+      container.read(selectedChartPointProvider.notifier).state = sun.refIn(
+        ChartType.progressed,
+      );
+      await tester.pumpAndSettle();
+
+      final house = const HouseCalculator().houseOf(
+        sun.longitude,
+        natal!.cusps,
+      );
+      expect(find.textContaining('ネイタルの第$houseハウス'), findsOneWidget);
+      // 相手はネイタル側。
+      expect(find.textContaining('ネイタルとのアスペクト'), findsOneWidget);
     });
 
     testWidgets('トランジットへ切り替えてもネイタルは計算し直さない', (tester) async {
@@ -382,7 +456,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 既定で含める。
-      expect(container.read(aspectListIncludeTransitProvider), isTrue);
+      expect(container.read(aspectListIncludeOverlayProvider), isTrue);
       expect(container.read(listedCrossChartAspectsProvider), isNotEmpty);
       expect(find.textContaining('トランジットとのアスペクト'), findsWidgets);
 
@@ -412,7 +486,7 @@ void main() {
       await tester.tap(find.text('トランジットとのアスペクト').last);
       await tester.pumpAndSettle();
 
-      expect(container.read(aspectListIncludeTransitProvider), isFalse);
+      expect(container.read(aspectListIncludeOverlayProvider), isFalse);
       expect(container.read(listedCrossChartAspectsProvider), isEmpty);
       // ネイタルぶんは減らない。
       expect(container.read(listedAspectsProvider), isNotEmpty);
@@ -553,7 +627,7 @@ void main() {
       final before = container.read(selectedPointCrossChartAspectsProvider);
       expect(before, isNotEmpty);
 
-      container.read(targetDateTimeProvider.notifier).next();
+      container.read(targetDateTimeProvider.notifier).next(ChartType.transit);
       await tester.pumpAndSettle();
 
       // 同じ天体でも別の瞬間の配置に対するアスペクトになる。
@@ -572,6 +646,63 @@ void main() {
       expect(container.read(selectedPointCrossChartAspectsProvider), isEmpty);
       expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
     });
+  });
+
+  testWidgets('プログレス表示では見出しもプログレスになる', (tester) async {
+    final container = await pumpChartPage(tester, birthData: buildBirthData());
+
+    await tester.tap(find.text('プログレス'));
+    await tester.pumpAndSettle();
+    await container.read(progressedChartProvider.future);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アスペクト'));
+    await tester.pumpAndSettle();
+
+    // 見出しとトグルが「トランジット」固定だと、どちらの配置を
+    // 見ているのか読み違える。
+    expect(find.textContaining('プログレスとのアスペクト'), findsWidgets);
+    expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
+    expect(container.read(listedCrossChartAspectsProvider), isNotEmpty);
+  });
+
+  testWidgets('プログレスのアスペクト詳細は進行天体の位置を出す', (tester) async {
+    final container = await pumpChartPage(tester, birthData: buildBirthData());
+
+    await tester.tap(find.text('プログレス'));
+    await tester.pumpAndSettle();
+    final progressed = await container.read(progressedChartProvider.future);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アスペクト'));
+    await tester.pumpAndSettle();
+
+    // 行を文字で特定する（一覧は遅延生成なので最後の行が目的の行とは限らない）。
+    final natal = await container.read(natalChartProvider.future);
+    final cross = container.read(listedCrossChartAspectsProvider).first;
+    final title =
+        '${labelOfChartPoint(natal!.pointById(cross.from.pointId)!)}'
+        '　${labelOfAspectType(cross.type)}　'
+        'T ${labelOfChartPoint(progressed!.pointById(cross.to.pointId)!)}';
+
+    final row = find.widgetWithText(ListTile, title);
+    await tester.scrollUntilVisible(
+      row,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(AspectListSheet),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    // 相手を progressed 側から引けていれば度数が出る（引けないと「—」）。
+    final point = progressed.pointById(cross.to.pointId)!;
+    expect(find.textContaining(labelOfZodiacSign(point.sign)), findsWidgets);
+    expect(find.text('—'), findsNothing);
   });
 
   group('対象日時の操作', () {
@@ -609,7 +740,10 @@ void main() {
       await tester.tap(find.text('1時間').last);
       await tester.pumpAndSettle();
 
-      expect(container.read(dateStepProvider), DateStep.hour);
+      expect(
+        container.read(dateStepProvider(ChartType.transit)),
+        DateStep.hour,
+      );
       // 単位を変えただけでは対象日時は動かない。
       expect(container.read(targetDateTimeProvider), fixedNow);
 

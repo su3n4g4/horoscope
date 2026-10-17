@@ -86,10 +86,7 @@ class SettingsPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    '出生情報',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text('出生情報', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   const BirthDataForm(),
                 ],
@@ -119,10 +116,8 @@ class SettingsPage extends ConsumerWidget {
                 '地点データ: GeoNames（CC BY 4.0、改変あり）\n'
                 '記号フォント: Noto Sans Symbols（SIL OFL 1.1）',
               ),
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'ホロスコープ',
-              ),
+              onTap: () =>
+                  showLicensePage(context: context, applicationName: 'ホロスコープ'),
             ),
           ),
         ],
@@ -146,10 +141,7 @@ class _InfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 120,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(child: Text(value)),
         ],

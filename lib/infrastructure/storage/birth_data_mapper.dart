@@ -38,9 +38,7 @@ class BirthDataMapper {
     try {
       final localDateTime = DateTime.parse(json['localDateTime']! as String);
       if (localDateTime.isUtc) {
-        throw StorageException(
-          '壁時計時刻として保存されていません: ${json['localDateTime']}',
-        );
+        throw StorageException('壁時計時刻として保存されていません: ${json['localDateTime']}');
       }
       return BirthData(
         id: json['id']! as String,

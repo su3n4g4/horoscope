@@ -20,6 +20,7 @@ import '../domain/model/chart_type.dart';
 import '../domain/model/horoscope_chart.dart';
 import 'chart_providers.dart';
 import 'ephemeris_providers.dart';
+import 'overlay_providers.dart';
 import 'transit_providers.dart';
 
 /// AI 出力に含める範囲。既定は計算した全件。

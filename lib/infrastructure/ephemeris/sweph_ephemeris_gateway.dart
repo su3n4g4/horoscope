@@ -176,42 +176,42 @@ class SwephEphemerisGateway implements EphemerisGateway {
   }
 
   SwephFlag _flagsFor(Zodiac zodiac) => switch (zodiac) {
-        Zodiac.tropical => _baseFlags,
-        Zodiac.sidereal => _baseFlags | SwephFlag.SEFLG_SIDEREAL,
-      };
+    Zodiac.tropical => _baseFlags,
+    Zodiac.sidereal => _baseFlags | SwephFlag.SEFLG_SIDEREAL,
+  };
 
   static HeavenlyBody _bodyOf(EphemerisBody body) => switch (body) {
-        EphemerisBody.sun => HeavenlyBody.SE_SUN,
-        EphemerisBody.moon => HeavenlyBody.SE_MOON,
-        EphemerisBody.mercury => HeavenlyBody.SE_MERCURY,
-        EphemerisBody.venus => HeavenlyBody.SE_VENUS,
-        EphemerisBody.mars => HeavenlyBody.SE_MARS,
-        EphemerisBody.jupiter => HeavenlyBody.SE_JUPITER,
-        EphemerisBody.saturn => HeavenlyBody.SE_SATURN,
-        EphemerisBody.uranus => HeavenlyBody.SE_URANUS,
-        EphemerisBody.neptune => HeavenlyBody.SE_NEPTUNE,
-        EphemerisBody.pluto => HeavenlyBody.SE_PLUTO,
-        EphemerisBody.meanNode => HeavenlyBody.SE_MEAN_NODE,
-        EphemerisBody.trueNode => HeavenlyBody.SE_TRUE_NODE,
-        EphemerisBody.meanLilith => HeavenlyBody.SE_MEAN_APOG,
-        EphemerisBody.osculatingLilith => HeavenlyBody.SE_OSCU_APOG,
-        EphemerisBody.interpolatedLilith => HeavenlyBody.SE_INTP_APOG,
-        EphemerisBody.chiron => HeavenlyBody.SE_CHIRON,
-        EphemerisBody.ceres => HeavenlyBody.SE_CERES,
-        EphemerisBody.pallas => HeavenlyBody.SE_PALLAS,
-        EphemerisBody.juno => HeavenlyBody.SE_JUNO,
-        EphemerisBody.vesta => HeavenlyBody.SE_VESTA,
-      };
+    EphemerisBody.sun => HeavenlyBody.SE_SUN,
+    EphemerisBody.moon => HeavenlyBody.SE_MOON,
+    EphemerisBody.mercury => HeavenlyBody.SE_MERCURY,
+    EphemerisBody.venus => HeavenlyBody.SE_VENUS,
+    EphemerisBody.mars => HeavenlyBody.SE_MARS,
+    EphemerisBody.jupiter => HeavenlyBody.SE_JUPITER,
+    EphemerisBody.saturn => HeavenlyBody.SE_SATURN,
+    EphemerisBody.uranus => HeavenlyBody.SE_URANUS,
+    EphemerisBody.neptune => HeavenlyBody.SE_NEPTUNE,
+    EphemerisBody.pluto => HeavenlyBody.SE_PLUTO,
+    EphemerisBody.meanNode => HeavenlyBody.SE_MEAN_NODE,
+    EphemerisBody.trueNode => HeavenlyBody.SE_TRUE_NODE,
+    EphemerisBody.meanLilith => HeavenlyBody.SE_MEAN_APOG,
+    EphemerisBody.osculatingLilith => HeavenlyBody.SE_OSCU_APOG,
+    EphemerisBody.interpolatedLilith => HeavenlyBody.SE_INTP_APOG,
+    EphemerisBody.chiron => HeavenlyBody.SE_CHIRON,
+    EphemerisBody.ceres => HeavenlyBody.SE_CERES,
+    EphemerisBody.pallas => HeavenlyBody.SE_PALLAS,
+    EphemerisBody.juno => HeavenlyBody.SE_JUNO,
+    EphemerisBody.vesta => HeavenlyBody.SE_VESTA,
+  };
 
   static Hsys _hsysOf(HouseSystem system) => switch (system) {
-        HouseSystem.placidus => Hsys.P,
-        HouseSystem.wholeSign => Hsys.W,
-        HouseSystem.equal => Hsys.A,
-        HouseSystem.koch => Hsys.K,
-        HouseSystem.campanus => Hsys.C,
-        HouseSystem.regiomontanus => Hsys.R,
-        HouseSystem.porphyry => Hsys.O,
-      };
+    HouseSystem.placidus => Hsys.P,
+    HouseSystem.wholeSign => Hsys.W,
+    HouseSystem.equal => Hsys.A,
+    HouseSystem.koch => Hsys.K,
+    HouseSystem.campanus => Hsys.C,
+    HouseSystem.regiomontanus => Hsys.R,
+    HouseSystem.porphyry => Hsys.O,
+  };
 
   // swe_houses_ex の ascmc 配列インデックス（Swiss Ephemeris の定義）。
   static const int _ascmcAscendant = 0;

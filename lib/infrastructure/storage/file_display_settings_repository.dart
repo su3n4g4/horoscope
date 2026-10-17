@@ -25,13 +25,14 @@ const int displaySettingsSchemaVersion = 1;
 
 class FileDisplaySettingsRepository implements DisplaySettingsRepository {
   FileDisplaySettingsRepository({required Directory directory})
-      : _directory = directory;
+    : _directory = directory;
 
   final Directory _directory;
 
   static const String fileName = 'display_settings.json';
 
-  File get _file => File('${_directory.path}${Platform.pathSeparator}$fileName');
+  File get _file =>
+      File('${_directory.path}${Platform.pathSeparator}$fileName');
 
   @override
   Future<DisplaySettings> load() async {

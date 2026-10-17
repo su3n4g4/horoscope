@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
+import 'package:horoscope/application/overlay_providers.dart';
 import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
@@ -24,9 +25,9 @@ const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 /// **他の日時では fixture を引けない。** 値を捏造せず、記録済みの瞬間を
 /// 時計として差し込む。
 DateTime _recordedTransitUtc() => TimeZoneService.resolve(
-      zoneId: 'Asia/Tokyo',
-      localWallClock: DateTime(2026, 9, 6, 21),
-    ).utc;
+  zoneId: 'Asia/Tokyo',
+  localWallClock: DateTime(2026, 9, 6, 21),
+).utc;
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -58,7 +59,7 @@ void main() {
     });
 
     test('移動単位の既定は 1 日', () {
-      expect(container.read(dateStepProvider), DateStep.day);
+      expect(container.read(dateStepProvider(ChartType.transit)), DateStep.day);
     });
   });
 
@@ -67,13 +68,13 @@ void main() {
       final controller = container.read(targetDateTimeProvider.notifier);
       final start = container.read(targetDateTimeProvider);
 
-      controller.next();
+      controller.next(ChartType.transit);
       expect(
         container.read(targetDateTimeProvider),
         start.add(const Duration(days: 1)),
       );
 
-      controller.previous();
+      controller.previous(ChartType.transit);
       expect(container.read(targetDateTimeProvider), start);
     });
 
@@ -81,8 +82,9 @@ void main() {
       final controller = container.read(targetDateTimeProvider.notifier);
       final start = container.read(targetDateTimeProvider);
 
-      container.read(dateStepProvider.notifier).state = DateStep.hour;
-      controller.next();
+      container.read(dateStepProvider(ChartType.transit).notifier).state =
+          DateStep.hour;
+      controller.next(ChartType.transit);
 
       expect(
         container.read(targetDateTimeProvider),
@@ -92,8 +94,8 @@ void main() {
 
     test('現在日時へ戻せる', () {
       final controller = container.read(targetDateTimeProvider.notifier);
-      controller.next();
-      controller.next();
+      controller.next(ChartType.transit);
+      controller.next(ChartType.transit);
       expect(
         container.read(targetDateTimeProvider),
         isNot(_recordedTransitUtc()),
@@ -124,9 +126,10 @@ void main() {
     });
 
     test('ネイタルとのクロスチャートアスペクトが入る', () async {
-      await container.read(transitChartProvider.future);
+      final transit = await container.read(transitChartProvider.future);
 
-      final crossChart = container.read(crossChartAspectsProvider);
+      // チャート自身は常に持っている（計算結果）。
+      final crossChart = transit!.crossChartAspects;
       expect(crossChart, isNotEmpty);
       expect(
         crossChart.every(
@@ -136,6 +139,17 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('取り出し口はトランジット表示のときだけ返す', () async {
+      // ネイタルを見ている間は「重ねているもの」が無いので空。
+      await container.read(transitChartProvider.future);
+      expect(container.read(crossChartAspectsProvider), isEmpty);
+
+      container.read(selectedChartTypeProvider.notifier).state =
+          ChartType.transit;
+      await container.read(transitChartProvider.future);
+      expect(container.read(crossChartAspectsProvider), isNotEmpty);
     });
 
     test('出生情報が無ければ null', () async {
@@ -151,7 +165,7 @@ void main() {
 
       container
           .read(targetDateTimeProvider.notifier)
-          .next(); // fixture に無い日時へ動かす
+          .next(ChartType.transit); // fixture に無い日時へ動かす
 
       // ネイタルは対象日時を watch しないので、同じインスタンスのまま。
       expect(
@@ -164,7 +178,7 @@ void main() {
       final before = await container.read(transitChartProvider.future);
       expect(before, isNotNull);
 
-      container.read(targetDateTimeProvider.notifier).next();
+      container.read(targetDateTimeProvider.notifier).next(ChartType.transit);
 
       // 動かした先は fixture に無いので、捏造せず失敗する。
       await expectLater(

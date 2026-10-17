@@ -20,14 +20,12 @@ void main() {
 /// 自分で登録しないと出ない。GeoNames は CC BY 4.0 なので表示義務がある。
 void _registerBundledLicenses() {
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const <String>['GeoNames 地点データ'],
-      await rootBundle.loadString('assets/places/LICENSE.txt'),
-    );
-    yield LicenseEntryWithLineBreaks(
-      const <String>['Noto Sans Symbols'],
-      await rootBundle.loadString('assets/fonts/OFL.txt'),
-    );
+    yield LicenseEntryWithLineBreaks(const <String>[
+      'GeoNames 地点データ',
+    ], await rootBundle.loadString('assets/places/LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks(const <String>[
+      'Noto Sans Symbols',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
 }
 

@@ -32,9 +32,7 @@ class PlaceMapper {
       throw FormatException('地点データの最上位が配列ではありません', source, 0);
     }
 
-    return PlaceCatalog(<Place>[
-      for (final entry in decoded) _placeOf(entry),
-    ]);
+    return PlaceCatalog(<Place>[for (final entry in decoded) _placeOf(entry)]);
   }
 
   Place _placeOf(Object? entry) {

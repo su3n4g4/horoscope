@@ -14,8 +14,8 @@ const String placeAssetPath = 'assets/places/places.json';
 
 class AssetPlaceCatalogLoader implements PlaceCatalogLoader {
   AssetPlaceCatalogLoader({AssetBundle? bundle, PlaceMapper? mapper})
-      : _bundle = bundle,
-        _mapper = mapper ?? const PlaceMapper();
+    : _bundle = bundle,
+      _mapper = mapper ?? const PlaceMapper();
 
   final AssetBundle? _bundle;
   final PlaceMapper _mapper;

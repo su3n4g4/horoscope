@@ -107,11 +107,11 @@ class _PlacePickerSheetState extends ConsumerState<_PlacePickerSheet> {
                       return _Message(
                         _isKanaOnly(query)
                             ? '見つかりませんでした。\n'
-                                '変換して漢字にすると見つかることがあります'
-                                '（例: せんだい → 仙台）。\n'
-                                '英語表記でも探せます。'
+                                  '変換して漢字にすると見つかることがあります'
+                                  '（例: せんだい → 仙台）。\n'
+                                  '英語表記でも探せます。'
                             : '見つかりませんでした。\n'
-                                '一覧に無い地点は、閉じてから直接入力してください。',
+                                  '一覧に無い地点は、閉じてから直接入力してください。',
                       );
                     }
                     return ListView.builder(

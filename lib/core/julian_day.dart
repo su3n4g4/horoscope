@@ -19,7 +19,8 @@ class JulianDay implements Comparable<JulianDay> {
       throw ArgumentError.value(utc, 'utc', 'UTC の DateTime である必要があります');
     }
     final jdn = _gregorianToJulianDayNumber(utc.year, utc.month, utc.day);
-    final dayFraction = (utc.hour - 12) / 24.0 +
+    final dayFraction =
+        (utc.hour - 12) / 24.0 +
         utc.minute / 1440.0 +
         utc.second / 86400.0 +
         utc.millisecond / 86400000.0 +
@@ -41,8 +42,11 @@ class JulianDay implements Comparable<JulianDay> {
 
     final ymd = _julianDayNumberToGregorian(jdn);
     final microsecondsOfDay = (dayFraction * 86400000000).round();
-    return DateTime.utc(ymd.$1, ymd.$2, ymd.$3)
-        .add(Duration(microseconds: microsecondsOfDay));
+    return DateTime.utc(
+      ymd.$1,
+      ymd.$2,
+      ymd.$3,
+    ).add(Duration(microseconds: microsecondsOfDay));
   }
 
   /// 日単位で加算した新しいユリウス日。
@@ -55,8 +59,7 @@ class JulianDay implements Comparable<JulianDay> {
   int compareTo(JulianDay other) => value.compareTo(other.value);
 
   @override
-  bool operator ==(Object other) =>
-      other is JulianDay && other.value == value;
+  bool operator ==(Object other) => other is JulianDay && other.value == value;
 
   @override
   int get hashCode => value.hashCode;

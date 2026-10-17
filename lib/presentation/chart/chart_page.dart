@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
 import '../../application/export_providers.dart';
-import '../../application/transit_providers.dart';
+import '../../application/overlay_providers.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
@@ -23,7 +23,7 @@ import 'aspect_list_sheet.dart';
 import 'display_filter_sheet.dart';
 import 'horoscope_wheel_painter.dart';
 import 'point_summary_sheet.dart';
-import 'transit_controls.dart';
+import 'target_date_controls.dart';
 
 class ChartPage extends ConsumerWidget {
   const ChartPage({super.key});
@@ -104,25 +104,20 @@ class _ChartBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chartType = ref.watch(selectedChartTypeProvider);
-    if (chartType == ChartType.progressed) {
-      return _NotYetBody(chartType: chartType);
-    }
-
-    // トランジットではネイタルを内側、対象日時のトランジットを外側に重ねる。
+    // ネイタルを内側、重ねているチャート（トランジット / progressed）を
+    // 外側に置く。**どちらも同じ導線**で、違うのは外側の中身だけ。
     // 外側が未計算のうちは単円のまま出す（ネイタルは既に手元にある）。
-    final isTransit = chartType == ChartType.transit;
-    final transitAsync = isTransit
-        ? ref.watch(transitChartProvider)
-        : const AsyncValue<HoroscopeChart?>.data(null);
-    final outerChart = transitAsync.valueOrNull;
+    final overlayType = ref.watch(overlayChartTypeProvider);
+    final overlayAsync = ref.watch(overlayChartProvider);
+    final outerChart = overlayAsync.valueOrNull;
+    final hasOverlay = overlayType != null;
 
     final points = ref.watch(visiblePointsProvider);
     final aspects = ref.watch(visibleAspectsProvider);
-    final outerPoints = isTransit
-        ? ref.watch(visibleTransitPointsProvider)
+    final outerPoints = hasOverlay
+        ? ref.watch(visibleOverlayPointsProvider)
         : null;
-    final crossChartAspects = isTransit
+    final crossChartAspects = hasOverlay
         ? ref.watch(visibleCrossChartAspectsProvider)
         : null;
     final selected = ref.watch(selectedChartPointProvider);
@@ -130,9 +125,15 @@ class _ChartBody extends ConsumerWidget {
 
     return Column(
       children: <Widget>[
-        if (isTransit) const TransitDateBar(),
-        if (isTransit && transitAsync.hasError)
-          TransitErrorNotice(error: transitAsync.error!),
+        if (overlayType != null) TargetDateBar(chartType: overlayType),
+        // progressed は実際に計算した日時（progressed date）も出す。
+        // どの瞬間の配置を見ているのかが分からないと読みを確かめられない。
+        if (overlayType == ChartType.progressed) const ProgressedDateNotice(),
+        if (overlayType != null && overlayAsync.hasError)
+          OverlayErrorNotice(
+            chartType: overlayType,
+            error: overlayAsync.error!,
+          ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -168,7 +169,9 @@ class _ChartBody extends ConsumerWidget {
         ),
         if (selected != null)
           PointSummarySheet(
-            chart: selected.chartType == ChartType.transit && outerChart != null
+            // 選んだ点が載っているチャートを渡す。外側の点をネイタルから
+            // 引くと、同じ ID の別の瞬間の位置を出してしまう。
+            chart: selected.chartType == overlayType && outerChart != null
                 ? outerChart
                 : chart,
             selected: selected,
@@ -327,25 +330,6 @@ class _NoBirthDataBody extends StatelessWidget {
         padding: EdgeInsets.all(24),
         child: Text(
           '出生情報が未設定です。\n設定タブから入力してください。',
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
-  }
-}
-
-class _NotYetBody extends StatelessWidget {
-  const _NotYetBody({required this.chartType});
-
-  final ChartType chartType;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          '${labelOfChartType(chartType)}は Phase 5・6 で実装します。',
           textAlign: TextAlign.center,
         ),
       ),
