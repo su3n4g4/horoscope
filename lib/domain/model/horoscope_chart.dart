@@ -47,6 +47,7 @@ class HoroscopeChart {
   }) : _houseReference = houseReference {
     _requireCusps(cusps);
     _requireHouseReference(houseReference, chartType);
+    _requireCuspsForHouseReference(cusps, houseReference, chartType);
     _requireNoDuplicateBodies(planets);
     _requireNoDuplicateAngles(angles);
     _requireNoDuplicateNodes(nodes);
@@ -203,10 +204,24 @@ class HoroscopeChart {
     return null;
   }
 
+  /// このチャートが自分自身のハウス分割を持つか。
+  ///
+  /// progressed は持たない（`D-14`）。円のハウスの線を描くかどうかの判断に使う。
+  bool get hasOwnHouses => cusps.isNotEmpty;
+
   /// ハウス番号（1〜12）でカスプを引く。
+  ///
+  /// 自分自身のハウス分割を持たないチャートでは [StateError]。
+  /// 在室ハウスは [houseReference] のチャートのカスプで判定してある。
   HouseCusp cuspOf(int house) {
     if (house < minHouseNumber || house > maxHouseNumber) {
       throw ArgumentError.value(house, 'house', 'ハウス番号は 1〜12 です');
+    }
+    if (cusps.isEmpty) {
+      throw StateError(
+        '${chartType.id} は自分自身のハウス分割を持ちません'
+        '（在室判定は ${houseReference.id} のカスプ）',
+      );
     }
     return cusps[house - 1];
   }
@@ -296,7 +311,38 @@ class HoroscopeChart {
     }
   }
 
+  /// カスプが空のときの前提を検証する。
+  ///
+  /// 自分のハウス分割を持たないなら、在室ハウスはどこかから借りるしかない。
+  /// 借り先が無いまま各点の `house` を埋めると、何のハウス番号なのか
+  /// 分からないものが出力に残る。
+  static void _requireCuspsForHouseReference(
+    List<HouseCusp> cusps,
+    ChartType? reference,
+    ChartType own,
+  ) {
+    if (cusps.isNotEmpty) return;
+    if (own == ChartType.natal) {
+      throw ArgumentError.value(cusps.length, 'cusps', 'ネイタルは自分自身のカスプを持ちます');
+    }
+    if (reference == null || reference == own) {
+      throw ArgumentError.value(
+        cusps.length,
+        'cusps',
+        'カスプを持たないチャートは houseReference が必要です',
+      );
+    }
+  }
+
+  /// カスプを検証する。
+  ///
+  /// **空を許すのは「自分自身のハウス分割を行わないチャート」だけ。**
+  /// progressed は進行 ASC / MC の求め方に方式が分かれるので分割を行わず
+  /// （`D-14`）、在室ハウスはネイタルのカスプで判定する（`D-24`）。
+  /// その場合は [houseReference] がネイタルを指している必要がある
+  /// （[_requireHouseReference] が併せて検証する）。
   static void _requireCusps(List<HouseCusp> cusps) {
+    if (cusps.isEmpty) return;
     if (cusps.length != houseCount) {
       throw ArgumentError.value(
         cusps.length,

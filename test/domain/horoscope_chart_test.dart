@@ -179,6 +179,56 @@ void main() {
     });
   });
 
+  group('ハウス分割を持たないチャート（D-14 / D-24）', () {
+    HoroscopeChart buildProgressed({
+      List<HouseCusp>? cusps,
+      ChartType? houseReference = ChartType.natal,
+    }) => buildChart(
+      chartType: ChartType.progressed,
+      targetDateTime: DateTime.utc(2026, 10, 17, 3),
+      progressedDateTime: DateTime.utc(1994, 3, 9, 11, 1),
+      angles: const <AnglePosition>[],
+      cusps: cusps ?? const <HouseCusp>[],
+      houseReference: houseReference,
+    );
+
+    test('progressed はカスプが空でよい', () {
+      final chart = buildProgressed();
+
+      expect(chart.cusps, isEmpty);
+      expect(chart.hasOwnHouses, isFalse);
+      expect(chart.houseReference, ChartType.natal);
+    });
+
+    test('カスプを持つチャートは hasOwnHouses が真', () {
+      expect(buildChart().hasOwnHouses, isTrue);
+      expect(buildProgressed(cusps: buildCusps()).hasOwnHouses, isTrue);
+    });
+
+    test('持たないカスプを引こうとすると例外', () {
+      // 黙って別のチャートのカスプを返さない。
+      expect(() => buildProgressed().cuspOf(1), throwsStateError);
+    });
+
+    test('ネイタルはカスプが空でも拒否される', () {
+      // ネイタルは常に自分自身のハウス分割を持つ。
+      expect(() => buildChart(cusps: const <HouseCusp>[]), throwsArgumentError);
+    });
+
+    test('基準が無いままカスプを空にはできない', () {
+      // 在室ハウスの借り先が無いのに house を埋めると、
+      // 何のハウス番号なのか分からないものが残る。
+      expect(() => buildProgressed(houseReference: null), throwsArgumentError);
+    });
+
+    test('アスペクトを詰め直してもカスプの状態は変わらない', () {
+      final chart = buildProgressed().withAspects();
+
+      expect(chart.cusps, isEmpty);
+      expect(chart.houseReference, ChartType.natal);
+    });
+  });
+
   group('在室判定の基準（D-22）', () {
     test('既定では自分自身のカスプ', () {
       expect(buildChart().houseReference, ChartType.natal);

@@ -298,11 +298,13 @@ Phase 5
 - [x] `SecondaryProgressionCalculator` — progressed date の算出
 - [x] 1 年の長さの方式（恒星年 / トロピカル年 / ユリウス年）を設定可能にする
       — `ProgressionYearLength`。`CalculationSettings` に持たせ、AI 出力にも出る
-- [ ] progressed date に対して改めてエンジンへ問い合わせる（近似式を使わない）
+- [x] progressed date に対して改めてエンジンへ問い合わせる（近似式を使わない）
+      — `ProgressedChartCalculator`。問い合わせた瞬間が progressed date と
+      一致することをテストで固定してある
 - [ ] 二重円描画（内側 Natal / 外側 Progressed）
 - [ ] 対象日の操作（Transit と同じ操作体系）
 - [ ] Progressed Date の詳細表示
-- [ ] Natal × Progressed クロスチャートアスペクト
+- [x] Natal × Progressed クロスチャートアスペクト
 - [ ] 上記のテスト
 
 **Progressed Moon を近似式で処理しない。** progressed date を正確に求め、
@@ -318,31 +320,31 @@ Phase 5
 換算則は純粋な日時演算なのでエンジン不要で、
 `test/domain/secondary_progression_test.dart` で検証済み（13 件）。
 
-残りに着手する前に 2 点の確認が要る。
+**進捗**（2026-10-17）: 計算側は終わり。残りは UI（二重円・日付操作・
+progressed date の表示）。`D-24` で「進行天体はネイタルのハウスで読む」と
+決めたので、`HoroscopeChart` は**自分自身のハウス分割を持たないチャート**を
+許す形にした（`cusps` が空、`hasOwnHouses` が偽、`cuspOf` は `StateError`）。
+progressed は主要 10 天体のみ・アングルなし（`D-14`）。
 
-- **progressed の天体に在室ハウスを持たせるか。** `D-14` は
-  「progressed アングル・ハウスを扱わない」だが、これは
-  **progressed 自身のハウス分割**の話。`D-22` で「トランジットはネイタルの
-  ハウスで読む」と決めたので、progressed も同じにできる（機構は既にある）。
-  どちらにしても `HoroscopeChart` が**カスプを持たないチャート**を
-  許す形にする必要がある（いまは 12 件必須）
-- **実機プローブが要る。** fixture に記録があるのは natal と transit の
-  2 瞬間だけで、progressed date の瞬間は無い。基準チャートで
-  対象日時 2026-10-16T12:00Z の progressed date は
-  **出生 + 32.694957 日**（恒星年）。組み立てのロジックは
-  `SyntheticEphemerisGateway` で検証できるが、**実際の天体位置の検証は
-  プローブでこの瞬間を採取してから**になる
+検証は `test/domain/secondary_progression_test.dart`（換算則 13 件）/
+`test/domain/progressed_chart_calculator_test.dart`（組み立て 16 件）/
+`test/domain/horoscope_chart_test.dart`（カスプを持たないチャート 6 件）。
 
-**`astrology-reference` skill の記述との食い違いを 1 件検出した。**
-skill とこの判断（`D-13` の「意味」）は「年長の差は数十年の進行で数時間、
-Progressed Moon で 0.5° 程度」と書いているが、式から導くと
-**32 年の進行で 1.83 分（月の移動 0.0165°）**。0.5° に達するには
-約 991 年の経過が必要。桁が 2 つ違う。記述に合わせて式を変えてはいないので、
-**skill と `D-13` の記述の訂正が必要**（値そのものは skill の表どおり）。
+**実機プローブが未了。** fixture に記録があるのは natal と transit の
+2 瞬間だけで、progressed date の瞬間は無い。組み立ては
+`SyntheticEphemerisGateway`（どのユリウス日でも同じ黄経を返す）で
+検証してあるが、**実際の天体位置は未検証。**
+採取するなら `integration_test/ephemeris_probe_test.dart` に
+progressed date の瞬間を足す。基準チャートで対象日時 2026-10-16T12:00Z なら
+progressed date は出生 + 32.694957 日（恒星年）。
+
+`astrology-reference` skill と `D-13` の「年長の差は数十年で数時間・
+月で 0.5°」という記述は桁が 2 つ違っていたので訂正した（2026-10-17）。
+実際は 32 年の進行で 1.83 分・0.0165°。値そのものは skill の表のとおり。
 
 ### 要判断
 
-`D-13` `D-14`
+`D-13` `D-14` `D-24`
 
 ---
 
