@@ -168,3 +168,25 @@ final listedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
     });
   return List<Aspect>.unmodifiable(sorted);
 });
+
+/// いま見ているチャート。種別セレクタに従う。
+///
+/// ネイタル表示ならネイタル、重ねているならそのチャート。
+/// 一覧画面が「どのチャートの一覧か」を決めるのに使う。
+final selectedChartProvider = Provider<AsyncValue<HoroscopeChart?>>((ref) {
+  return ref.watch(overlayChartTypeProvider) == null
+      ? ref.watch(natalChartProvider)
+      : ref.watch(overlayChartProvider);
+});
+
+/// 在室ハウスの判定に使われたカスプを持つチャート。
+///
+/// トランジットと progressed はネイタルのハウスで読む（`D-22`・`D-24`）ので、
+/// ハウスの一覧はネイタルのカスプで並べる。番号の基準と並べるカスプが
+/// 食い違うと読み違える。
+final houseReferenceChartProvider = Provider<HoroscopeChart?>((ref) {
+  final chart = ref.watch(selectedChartProvider).valueOrNull;
+  if (chart == null) return null;
+  if (chart.houseReference == chart.chartType) return chart;
+  return ref.watch(natalChartProvider).valueOrNull;
+});

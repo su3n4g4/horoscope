@@ -10,7 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/storage_providers.dart';
 import '../chart/chart_page.dart';
-import 'placeholder_pages.dart';
+import '../list/list_page.dart';
+import 'settings_page.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});

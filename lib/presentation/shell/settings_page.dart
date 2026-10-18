@@ -1,6 +1,6 @@
-/// Phase 0 時点のプレースホルダ画面。
+/// 設定画面。
 ///
-/// 各 Phase で中身を実装していく。設定画面だけは
+/// 設定画面は
 /// 「実機で計算エンジンが生きているか」を目視確認できる診断カードを持つ。
 library;
 
@@ -9,18 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/ephemeris_providers.dart';
 import '../settings/birth_data_form.dart';
-
-class ListPage extends StatelessWidget {
-  const ListPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const _PlaceholderScaffold(
-      title: '一覧',
-      message: '天体／ハウス／アスペクトの一覧は Phase 7 で実装します。',
-    );
-  }
-}
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -145,26 +133,6 @@ class _InfoRow extends StatelessWidget {
           ),
           Expanded(child: Text(value)),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderScaffold extends StatelessWidget {
-  const _PlaceholderScaffold({required this.title, required this.message});
-
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(message, textAlign: TextAlign.center),
-        ),
       ),
     );
   }
