@@ -29,7 +29,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | [3](#phase-3-アスペクト) | アスペクト | **完了** |
 | [4](#phase-4-ネイタル-ui) | ネイタル UI（チャート円・タップ・フィルタ） | **完了** |
 | [5](#phase-5-トランジット) | トランジット | **完了**（実機確認は未実施） |
-| [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | **完了**（実機・実測は未確認） |
+| [6](#phase-6-セカンダリープログレス) | セカンダリー・プログレス | **完了**（実測で検証済み。画面の実機確認は未実施） |
 | [7](#phase-7-一覧画面) | 一覧画面と詳細 | **完了**（実機確認は未実施） |
 | [8](#phase-8-ai-出力) | AI 出力 | **次はここ**（JSON とコピーは完了。テキスト出力と保存が残り） |
 | [9](#phase-9-web-対応候補) | Web 対応（**候補。初回要件に無い**） | 未着手 |
@@ -332,13 +332,15 @@ progressed は主要 10 天体のみ・アングルなし（`D-14`）。
 `test/domain/progressed_chart_calculator_test.dart`（組み立て 16 件）/
 `test/domain/horoscope_chart_test.dart`（カスプを持たないチャート 6 件）。
 
-**実機プローブが未了。** fixture に記録があるのは natal と transit の
-2 瞬間だけで、progressed date の瞬間は無い。組み立ては
-`SyntheticEphemerisGateway`（どのユリウス日でも同じ黄経を返す）で
-検証してあるが、**実際の天体位置は未検証。**
-採取するなら `integration_test/ephemeris_probe_test.dart` に
-progressed date の瞬間を足す。基準チャートで対象日時 2026-10-16T12:00Z なら
-progressed date は出生 + 32.694957 日（恒星年）。
+**実機プローブ済み**（2026-10-18）。progressed date の瞬間を fixture へ追加し、
+実測値での検証を `test/domain/progressed_chart_recorded_test.dart` に置いた
+（9 件。月の黄経速度が実測値の範囲に収まることまで見るので、近似で
+済ませていれば落ちる）。採取時の対象日時は**基準トランジットと同じ瞬間に
+固定**してある（`reference.progressedTargetLocal`）。「現在」を使うと
+採り直すたびに別の瞬間になり fixture が安定しない。
+
+同じプローブで**既存の natal / transit の値も照合した。** 342 項目を
+突き合わせて差は 0.0。記録は実機の Swiss Ephemeris 2.10.03 と一致している。
 
 `astrology-reference` skill と `D-13` の「年長の差は数十年で数時間・
 月で 0.5°」という記述は桁が 2 つ違っていたので訂正した（2026-10-17）。

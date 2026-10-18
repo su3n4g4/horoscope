@@ -16,7 +16,10 @@
     "natalLocal": "1994-02-04T20:01:00",
     "transitLocal": "2026-09-06T21:00:00",
     "natalJulianDay": 2449387.959027778,
-    "transitJulianDay": 2461290.0
+    "transitJulianDay": 2461290.0,
+    "progressedTargetLocal": "2026-09-06T21:00:00",
+    "progressedYearLength": "siderealYear",
+    "progressedJulianDay": 2449420.544472353
   },
   "positions": [
     {
@@ -458,6 +461,226 @@
       "longitudeSpeed": -0.08957950516037073,
       "latitudeSpeed": -0.057362665971921384,
       "distanceSpeed": -0.0074119461046227905
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "sun",
+      "zodiac": "tropical",
+      "longitude": 348.22924257530167,
+      "latitude": 0.00011306963384380775,
+      "distanceAu": 0.992866628517432,
+      "longitudeSpeed": 1.0000431432256356,
+      "latitudeSpeed": 0.000007598847185404574,
+      "distanceSpeed": 0.00026506493030755443
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "moon",
+      "zodiac": "tropical",
+      "longitude": 311.09584399725946,
+      "latitude": 4.859470372659931,
+      "distanceAu": 0.0026213161004120726,
+      "longitudeSpeed": 12.708123489770262,
+      "latitudeSpeed": 0.2967520497173783,
+      "distanceSpeed": 0.000023056552264433482
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "mercury",
+      "zodiac": "tropical",
+      "longitude": 323.352102193978,
+      "latitude": 0.8613207055509698,
+      "distanceAu": 0.7691502979520868,
+      "longitudeSpeed": 0.3686471486349214,
+      "latitudeSpeed": -0.22054616333679608,
+      "distanceSpeed": 0.014364506676729547
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "venus",
+      "zodiac": "tropical",
+      "longitude": 0.5502646270676509,
+      "latitude": -1.269786251487426,
+      "distanceAu": 1.6630889639645743,
+      "longitudeSpeed": 1.2449257181795277,
+      "latitudeSpeed": 0.0197948003582943,
+      "distanceSpeed": -0.0020411981786591124
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "mars",
+      "zodiac": "tropical",
+      "longitude": 331.24697024326093,
+      "latitude": -1.112441907501014,
+      "distanceAu": 2.3051006839656116,
+      "longitudeSpeed": 0.7866324982444436,
+      "latitudeSpeed": -0.0007293513209606663,
+      "distanceSpeed": -0.0019834911399650365
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "jupiter",
+      "zodiac": "tropical",
+      "longitude": 224.54378482001678,
+      "latitude": 1.3289742850307935,
+      "distanceAu": 4.823518472716204,
+      "longitudeSpeed": -0.026582140032582413,
+      "latitudeSpeed": 0.0028739049360793274,
+      "distanceSpeed": -0.01359495085496131
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "saturn",
+      "zodiac": "tropical",
+      "longitude": 334.6961083327427,
+      "latitude": -1.4473421893924894,
+      "distanceAu": 10.723602357572071,
+      "longitudeSpeed": 0.11947845217297974,
+      "latitudeSpeed": -0.001461859861009543,
+      "distanceSpeed": -0.003906689004607981
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "uranus",
+      "zodiac": "tropical",
+      "longitude": 295.20865934815055,
+      "latitude": -0.4709292337800433,
+      "distanceAu": 20.225145277884064,
+      "longitudeSpeed": 0.04107453981989184,
+      "latitudeSpeed": -0.0004383231401161835,
+      "distanceSpeed": -0.013345809233909161
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "neptune",
+      "zodiac": "tropical",
+      "longitude": 292.74516845011317,
+      "latitude": 0.6096861105984325,
+      "distanceAu": 30.731082676835815,
+      "longitudeSpeed": 0.02465153452049866,
+      "latitudeSpeed": 0.0000990635790750991,
+      "distanceSpeed": -0.014032252672345728
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "pluto",
+      "zodiac": "tropical",
+      "longitude": 238.0563517077387,
+      "latitude": 14.179425271858785,
+      "distanceAu": 29.42337990502942,
+      "longitudeSpeed": -0.0044322966737954,
+      "latitudeSpeed": 0.0065602668035372215,
+      "distanceSpeed": -0.01563366482397489
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "meanNode",
+      "zodiac": "tropical",
+      "longitude": 237.54679560569792,
+      "latitude": 0.0,
+      "distanceAu": 0.0025695552897999903,
+      "longitudeSpeed": -0.052969921408232486,
+      "latitudeSpeed": 0.0,
+      "distanceSpeed": 0.0
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "trueNode",
+      "zodiac": "tropical",
+      "longitude": 236.56046751345238,
+      "latitude": 0.0,
+      "distanceAu": 0.0024862113643587744,
+      "longitudeSpeed": -0.16783410849193448,
+      "latitudeSpeed": 0.0,
+      "distanceSpeed": 0.000004150757686473901
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "meanLilith",
+      "zodiac": "tropical",
+      "longitude": 26.78758260443808,
+      "latitude": 2.636750725547085,
+      "distanceAu": 0.002710625131722547,
+      "longitudeSpeed": 0.1110718381048019,
+      "latitudeSpeed": -0.012661544498771295,
+      "distanceSpeed": 0.0
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "osculatingLilith",
+      "zodiac": "tropical",
+      "longitude": 12.318618194269606,
+      "latitude": 3.521773488985204,
+      "distanceAu": 0.0026843212417725737,
+      "longitudeSpeed": 5.144557921653123,
+      "latitudeSpeed": -0.33729588504556873,
+      "distanceSpeed": 0.000008458496027413635
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "interpolatedLilith",
+      "zodiac": "tropical",
+      "longitude": 31.618098497499027,
+      "latitude": 2.0976339279346883,
+      "distanceAu": 0.0027118280614702095,
+      "longitudeSpeed": 0.12542474821824218,
+      "latitudeSpeed": -0.016417007293087208,
+      "distanceSpeed": 2.1844032395860182e-7
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "chiron",
+      "zodiac": "tropical",
+      "longitude": 155.20058272191199,
+      "latitude": -6.197601597473183,
+      "distanceAu": 7.869250273227063,
+      "longitudeSpeed": -0.07561390634498105,
+      "latitudeSpeed": 0.006192323738165504,
+      "distanceSpeed": 0.00241194092314925
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "ceres",
+      "zodiac": "tropical",
+      "longitude": 40.8661448553454,
+      "latitude": -3.573615183153713,
+      "distanceAu": 3.2557519799187817,
+      "longitudeSpeed": 0.34997170948855577,
+      "latitudeSpeed": 0.042973308678906634,
+      "distanceSpeed": 0.010272965372602626
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "pallas",
+      "zodiac": "tropical",
+      "longitude": 355.3270980996172,
+      "latitude": -2.321902229191296,
+      "distanceAu": 3.9995324339730325,
+      "longitudeSpeed": 0.3534060214100982,
+      "latitudeSpeed": -0.073610139931496,
+      "distanceSpeed": -0.00002148091143824304
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "juno",
+      "zodiac": "tropical",
+      "longitude": 211.8631352457543,
+      "latitude": 8.459628277058366,
+      "distanceAu": 2.34342671668365,
+      "longitudeSpeed": -0.10856356406795997,
+      "latitudeSpeed": 0.07732313474605688,
+      "distanceSpeed": -0.00843190127355288
+    },
+    {
+      "julianDay": 2449420.544472353,
+      "body": "vesta",
+      "zodiac": "tropical",
+      "longitude": 15.110196193746724,
+      "latitude": -5.220998615353371,
+      "distanceAu": 3.3300171903480855,
+      "longitudeSpeed": 0.4470078908414269,
+      "latitudeSpeed": 0.013791255533171672,
+      "distanceSpeed": 0.006880837270436402
     }
   ],
   "houses": [

@@ -22,9 +22,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/core/angle.dart';
 import 'package:horoscope/core/julian_day.dart';
 import 'package:horoscope/core/time_zone.dart';
+import 'package:horoscope/domain/calculation/secondary_progression_calculator.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_gateway.dart';
 import 'package:horoscope/domain/settings/house_system.dart';
+import 'package:horoscope/domain/settings/progression_year_length.dart';
 import 'package:horoscope/infrastructure/ephemeris/sweph_ephemeris_gateway.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -59,12 +61,26 @@ void main() {
       localWallClock: DateTime(1994, 2, 4, 20, 1),
     ).utc,
   );
-  final transitJd = JulianDay.fromUtc(
-    TimeZoneService.resolve(
-      zoneId: referenceZoneId,
-      localWallClock: DateTime(2026, 9, 6, 21, 0),
-    ).utc,
-  );
+  final birthUtc = TimeZoneService.resolve(
+    zoneId: referenceZoneId,
+    localWallClock: DateTime(1994, 2, 4, 20, 1),
+  ).utc;
+  final transitUtc = TimeZoneService.resolve(
+    zoneId: referenceZoneId,
+    localWallClock: DateTime(2026, 9, 6, 21, 0),
+  ).utc;
+  final transitJd = JulianDay.fromUtc(transitUtc);
+
+  // **progressed の瞬間は対象日時から導出する。** 日付を書き写さない。
+  // 対象日時は基準トランジットと同じ瞬間に固定する（「現在」を使うと
+  // 採り直すたびに別の瞬間になり、fixture が安定しない）。
+  const progressedYearLength = ProgressionYearLength.siderealYear;
+  final progressedJd = const SecondaryProgressionCalculator()
+      .progressedJulianDay(
+        birthUtc: birthUtc,
+        targetUtc: transitUtc,
+        yearLength: progressedYearLength,
+      );
 
   setUpAll(() async {
     await gateway.initialize();
@@ -135,10 +151,10 @@ void main() {
   });
 
   test('トゥルーノードとミーンノードは近いが一致しない', () async {
-    final positions = await gateway.positions(
-      natalJd,
-      [EphemerisBody.trueNode, EphemerisBody.meanNode],
-    );
+    final positions = await gateway.positions(natalJd, [
+      EphemerisBody.trueNode,
+      EphemerisBody.meanNode,
+    ]);
     final trueNode = positions[EphemerisBody.trueNode]!.longitude;
     final meanNode = positions[EphemerisBody.meanNode]!.longitude;
 
@@ -149,10 +165,10 @@ void main() {
   });
 
   test('ミーン Lilith とオスキュレーティング Lilith は別の値になる', () async {
-    final positions = await gateway.positions(
-      natalJd,
-      [EphemerisBody.meanLilith, EphemerisBody.osculatingLilith],
-    );
+    final positions = await gateway.positions(natalJd, [
+      EphemerisBody.meanLilith,
+      EphemerisBody.osculatingLilith,
+    ]);
     final mean = positions[EphemerisBody.meanLilith]!.longitude;
     final oscu = positions[EphemerisBody.osculatingLilith]!.longitude;
     // 両者は最大 30° 程度ずれる。同値なら切替が機能していない。
@@ -187,7 +203,10 @@ void main() {
       );
     }
     // Vertex は ASC とは別の点。
-    expect(separationDegrees(houses.vertex, houses.ascendant), greaterThan(1.0));
+    expect(
+      separationDegrees(houses.vertex, houses.ascendant),
+      greaterThan(1.0),
+    );
   });
 
   test('ハウスシステムを変えると結果が変わる', () async {
@@ -271,12 +290,23 @@ void main() {
     expect(lines.length, EphemerisBody.values.length + 8);
   });
 
+  test('progressed date は出生の約 1 か月後に来る（換算則の確認）', () {
+    // 出生後 1 日 = 人生 1 年。32.7 年の進行なので出生から 32〜33 日後。
+    // 対象日時（2026 年）側ではないことを実機でも確かめる。
+    final elapsedDays = progressedJd.value - natalJd.value;
+    expect(elapsedDays, inInclusiveRange(32.0, 33.0));
+    expect(progressedJd.value, lessThan(transitJd.value));
+  });
+
   test('fixture を出力する', () async {
     const allBodies = EphemerisBody.values;
     final positionRows = <Map<String, dynamic>>[];
     final houseRows = <Map<String, dynamic>>[];
 
-    for (final jd in [natalJd, transitJd]) {
+    // progressed は主要 10 天体しか進行させない（`D-14`）が、
+    // 採取は全件にしておく。あとで対象を広げたときに
+    // 「記録に無い」で止まらないため。
+    for (final jd in [natalJd, transitJd, progressedJd]) {
       for (final body in allBodies) {
         final position = await gateway.position(jd, body);
         positionRows.add({
@@ -291,6 +321,9 @@ void main() {
           'distanceSpeed': position.distanceSpeedPerDay,
         });
       }
+      // **progressed のハウスは採らない。** 自分自身のハウス分割を
+      // 行わないと決めてある（`D-14`）。在室判定はネイタルのカスプ（`D-24`）。
+      if (jd == progressedJd) continue;
       for (final system in [
         HouseSystem.placidus,
         HouseSystem.wholeSign,
@@ -332,6 +365,10 @@ void main() {
         'transitLocal': '2026-09-06T21:00:00',
         'natalJulianDay': natalJd.value,
         'transitJulianDay': transitJd.value,
+        // progressed の対象日時は基準トランジットと同じ瞬間。
+        'progressedTargetLocal': '2026-09-06T21:00:00',
+        'progressedYearLength': progressedYearLength.id,
+        'progressedJulianDay': progressedJd.value,
       },
       'positions': positionRows,
       'houses': houseRows,
@@ -344,7 +381,7 @@ void main() {
     // ignore: avoid_print
     print(fixtureEndMarker);
 
-    expect(positionRows.length, allBodies.length * 2);
+    expect(positionRows.length, allBodies.length * 3);
     expect(houseRows.length, 6);
   });
 }
