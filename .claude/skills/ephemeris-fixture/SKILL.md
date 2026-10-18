@@ -75,6 +75,28 @@ flutter test integration_test/ephemeris_probe_test.dart
 特に小惑星の計算が失敗する場合は、天体暦ファイルの読み込みに失敗して
 Moshier 近似へフォールバックしている。
 
+### 2b. AOT（profile / release 相当）でも同じ値か確かめる場合
+
+`flutter test` は debug（JIT）でしか動かないので、`--release` は受け付けない。
+AOT で動かすにはドライバ経由にする。profile は release と同じ AOT コンパイル。
+
+```bash
+flutter drive --profile \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/ephemeris_probe_test.dart
+```
+
+**出力は logcat 経由になり、長い行や連続した行が落ちる。**
+fixture の JSON はこの経路では完全に取り出せないので、
+**fixture の採取は debug（手順 2）で行う。**
+AOT 実行の用途は「検査が通るか」と、照合表（`COMPARISON_*`）に出た
+黄経が記録と一致するかの抜き取り確認まで。
+
+計算そのものは C ライブラリ（Swiss Ephemeris）側で走るため、
+Dart の JIT / AOT の違いは本来結果に影響しない。
+Dart 側で行うのは時刻の換算（IEEE 754 の倍精度）だけで、
+これはどちらでも同じ。
+
 ### 3. 出力を fixture へ保存する
 
 標準出力に次の形で JSON が出る。
