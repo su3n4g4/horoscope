@@ -32,9 +32,9 @@ void main() {
   });
 
   File settingsFile() => File(
-        '${directory.path}${Platform.pathSeparator}'
-        '${FileDisplaySettingsRepository.fileName}',
-      );
+    '${directory.path}${Platform.pathSeparator}'
+    '${FileDisplaySettingsRepository.fileName}',
+  );
 
   group('往復', () {
     test('既定値を保存して読み戻せる', () async {
@@ -45,8 +45,10 @@ void main() {
 
     test('変更した設定が保たれる', () async {
       final changed = DisplaySettings(
-        pointFilter: PointDisplayFilter.all()
-            .withAsteroidEnabled(AsteroidType.juno, false),
+        pointFilter: PointDisplayFilter.all().withAsteroidEnabled(
+          AsteroidType.juno,
+          false,
+        ),
         aspectFilter: AspectFilter.defaults()
             .withCategories(const <AspectCategory>[AspectCategory.major])
             .withTypeEnabled(AspectType.sextile, false)
@@ -68,9 +70,7 @@ void main() {
     test('空のフィルタも保たれる', () async {
       const empty = DisplaySettings(
         pointFilter: PointDisplayFilter(enabledGroups: <ChartPointGroup>{}),
-        aspectFilter: AspectFilter(
-          enabledCategories: <AspectCategory>[],
-        ),
+        aspectFilter: AspectFilter(enabledCategories: <AspectCategory>[]),
       );
 
       await repository.save(empty);
@@ -92,24 +92,28 @@ void main() {
     });
 
     test('未知の版なら既定値', () async {
-      await settingsFile().writeAsString(jsonEncode(<String, Object?>{
-        'schemaVersion': 999,
-        'enabledPointGroups': <String>['majorPlanets'],
-      }));
+      await settingsFile().writeAsString(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': 999,
+          'enabledPointGroups': <String>['majorPlanets'],
+        }),
+      );
       expect(await repository.load(), DisplaySettings.defaults());
     });
 
     test('知らない内部 ID は黙って捨てる', () async {
       // 将来 ID が増えた版で保存したファイルを古い版が読んでも、
       // 読める範囲で動く。
-      await settingsFile().writeAsString(jsonEncode(<String, Object?>{
-        'schemaVersion': displaySettingsSchemaVersion,
-        'enabledPointGroups': <String>['majorPlanets', 'unknownGroup'],
-        'enabledAsteroids': <String>['ceres', 'psyche'],
-        'enabledAspectCategories': <String>['major', 'harmonic11'],
-        'disabledAspectTypes': <String>['undecile'],
-        'includeSensitivePointPairs': false,
-      }));
+      await settingsFile().writeAsString(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': displaySettingsSchemaVersion,
+          'enabledPointGroups': <String>['majorPlanets', 'unknownGroup'],
+          'enabledAsteroids': <String>['ceres', 'psyche'],
+          'enabledAspectCategories': <String>['major', 'harmonic11'],
+          'disabledAspectTypes': <String>['undecile'],
+          'includeSensitivePointPairs': false,
+        }),
+      );
 
       final loaded = await repository.load();
       expect(loaded.pointFilter.enabledGroups, {ChartPointGroup.majorPlanets});
@@ -121,9 +125,11 @@ void main() {
     });
 
     test('項目が欠けていても落ちない', () async {
-      await settingsFile().writeAsString(jsonEncode(<String, Object?>{
-        'schemaVersion': displaySettingsSchemaVersion,
-      }));
+      await settingsFile().writeAsString(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': displaySettingsSchemaVersion,
+        }),
+      );
 
       final loaded = await repository.load();
       expect(loaded.pointFilter.enabledGroups, isEmpty);
@@ -135,7 +141,8 @@ void main() {
     test('JSON キーが英語で、値も内部 ID', () async {
       await repository.save(DisplaySettings.defaults());
       final decoded =
-          jsonDecode(await settingsFile().readAsString()) as Map<String, Object?>;
+          jsonDecode(await settingsFile().readAsString())
+              as Map<String, Object?>;
 
       for (final key in decoded.keys) {
         expect(RegExp(r'^[a-zA-Z]+$').hasMatch(key), isTrue, reason: key);
@@ -155,7 +162,8 @@ void main() {
     test('形式の版が記録される', () async {
       await repository.save(DisplaySettings.defaults());
       final decoded =
-          jsonDecode(await settingsFile().readAsString()) as Map<String, Object?>;
+          jsonDecode(await settingsFile().readAsString())
+              as Map<String, Object?>;
       expect(decoded['schemaVersion'], displaySettingsSchemaVersion);
     });
 
@@ -182,10 +190,10 @@ void main() {
   group('既定値（D-09 / D-10）', () {
     test('既定では主要天体とノードだけ', () {
       final defaults = DisplaySettings.defaults();
-      expect(
-        defaults.pointFilter.enabledGroups,
-        {ChartPointGroup.majorPlanets, ChartPointGroup.nodes},
-      );
+      expect(defaults.pointFilter.enabledGroups, {
+        ChartPointGroup.majorPlanets,
+        ChartPointGroup.nodes,
+      });
       expect(defaults.pointFilter.enabledAsteroids, isEmpty);
     });
 

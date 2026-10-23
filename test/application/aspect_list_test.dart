@@ -22,10 +22,8 @@ import 'chart_providers_test.dart' show buildReferenceBirthData;
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
 /// 円に出ている感受点の ID。
-Set<String> _visibleIds(ProviderContainer container) => container
-    .read(visiblePointsProvider)
-    .map((point) => point.id)
-    .toSet();
+Set<String> _visibleIds(ProviderContainer container) =>
+    container.read(visiblePointsProvider).map((point) => point.id).toSet();
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -51,10 +49,7 @@ void main() {
 
   group('一覧の既定', () {
     test('絞り込んでいない素の状態から始まる', () {
-      expect(
-        container.read(aspectListFilterProvider),
-        AspectFilter.defaults(),
-      );
+      expect(container.read(aspectListFilterProvider), AspectFilter.defaults());
     });
 
     test('円の既定（メジャーのみ）より広い', () {
@@ -123,8 +118,9 @@ void main() {
 
   group('並び（D-19）', () {
     test('カテゴリ順に区切られる', () {
-      final priorities =
-          listed().map((aspect) => aspect.category.priority).toList();
+      final priorities = listed()
+          .map((aspect) => aspect.category.priority)
+          .toList();
       expect(priorities, orderedEquals(<int>[...priorities]..sort()));
     });
 
@@ -154,9 +150,11 @@ void main() {
     test('一覧のカテゴリを変えても円の線は変わらない', () {
       final before = container.read(visibleAspectsProvider);
 
-      container.read(aspectListFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(<AspectCategory>[AspectCategory.minor]);
+      container
+          .read(aspectListFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(<AspectCategory>[
+        AspectCategory.minor,
+      ]);
 
       expect(container.read(visibleAspectsProvider), before);
       expect(
@@ -168,9 +166,11 @@ void main() {
     test('円の線を変えても一覧は変わらない', () {
       final before = listed();
 
-      container.read(aspectFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(<AspectCategory>[AspectCategory.harmonic7]);
+      container
+          .read(aspectFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(<AspectCategory>[
+        AspectCategory.harmonic7,
+      ]);
 
       expect(listed(), before);
     });
@@ -206,9 +206,11 @@ void main() {
       final chart = await container.read(natalChartProvider.future);
       final total = chart!.aspects.length;
 
-      container.read(aspectListFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(<AspectCategory>[AspectCategory.harmonic9]);
+      container
+          .read(aspectListFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(<AspectCategory>[
+        AspectCategory.harmonic9,
+      ]);
 
       expect(listed().length, lessThan(total));
       expect(

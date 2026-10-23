@@ -32,8 +32,8 @@ class RecordedEphemerisGateway implements EphemerisGateway {
     final info = EphemerisEngineInfo(
       name: engine['name'] as String,
       version: engine['version'] as String,
-      ephemerisFiles:
-          (engine['ephemerisFiles'] as List<dynamic>).cast<String>(),
+      ephemerisFiles: (engine['ephemerisFiles'] as List<dynamic>)
+          .cast<String>(),
     );
 
     final positions = <String, EphemerisPosition>{};
@@ -76,8 +76,7 @@ class RecordedEphemerisGateway implements EphemerisGateway {
         midheaven: (map['midheaven'] as num).toDouble(),
         armc: (map['armc'] as num).toDouble(),
         vertex: (map['vertex'] as num).toDouble(),
-        equatorialAscendant:
-            (map['equatorialAscendant'] as num).toDouble(),
+        equatorialAscendant: (map['equatorialAscendant'] as num).toDouble(),
       );
     }
 
@@ -159,6 +158,5 @@ class RecordedEphemerisGateway implements EphemerisGateway {
     double longitude,
     HouseSystem system,
     String zodiac,
-  ) =>
-      '${_fmt(jd)}|${_fmt(latitude)}|${_fmt(longitude)}|${system.id}|$zodiac';
+  ) => '${_fmt(jd)}|${_fmt(latitude)}|${_fmt(longitude)}|${system.id}|$zodiac';
 }

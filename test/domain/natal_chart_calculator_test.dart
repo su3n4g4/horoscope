@@ -27,14 +27,14 @@ const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
 /// 基準チャートと同じ出生情報。fixture・外部照合と揃えてある。
 BirthData buildReferenceBirthData() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);

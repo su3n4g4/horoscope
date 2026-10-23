@@ -34,13 +34,12 @@ Aspect buildAspect({
   ChartPointRef to = natalMoon,
   AspectType type = AspectType.trine,
   double? actualSeparation,
-}) =>
-    Aspect(
-      from: from,
-      to: to,
-      type: type,
-      actualSeparation: actualSeparation ?? type.exactAngle,
-    );
+}) => Aspect(
+  from: from,
+  to: to,
+  type: type,
+  actualSeparation: actualSeparation ?? type.exactAngle,
+);
 
 void main() {
   group('感受点の分類', () {
@@ -104,7 +103,9 @@ void main() {
     test('設定で有効化できる', () {
       final filter = AspectFilter.defaults().withSensitivePointPairs(true);
       expect(
-        filter.allows(buildAspect(from: natalNorthNode, to: natalPartOfFortune)),
+        filter.allows(
+          buildAspect(from: natalNorthNode, to: natalPartOfFortune),
+        ),
         isTrue,
       );
     });
@@ -128,8 +129,9 @@ void main() {
 
   group('カテゴリと個別種別', () {
     test('カテゴリ単位で絞れる', () {
-      final filter = AspectFilter.defaults()
-          .withCategories(const <AspectCategory>[AspectCategory.major]);
+      final filter = AspectFilter.defaults().withCategories(
+        const <AspectCategory>[AspectCategory.major],
+      );
 
       expect(filter.allowsType(AspectType.trine), isTrue);
       expect(filter.allowsType(AspectType.septile), isFalse);
@@ -137,8 +139,10 @@ void main() {
     });
 
     test('カテゴリが有効でも個別に外せる', () {
-      final filter =
-          AspectFilter.defaults().withTypeEnabled(AspectType.quincunx, false);
+      final filter = AspectFilter.defaults().withTypeEnabled(
+        AspectType.quincunx,
+        false,
+      );
 
       expect(filter.allowsCategory(AspectCategory.minor), isTrue);
       expect(filter.allowsType(AspectType.quincunx), isFalse);
@@ -169,12 +173,9 @@ void main() {
   group('重複解決ポリシー（D-06）', () {
     /// 同一ペアに Trine と Trinovile が同時に成立した状態。
     List<Aspect> overlapping({double separation = 120.0}) => <Aspect>[
-          buildAspect(
-            type: AspectType.trinovile,
-            actualSeparation: separation,
-          ),
-          buildAspect(type: AspectType.trine, actualSeparation: separation),
-        ];
+      buildAspect(type: AspectType.trinovile, actualSeparation: separation),
+      buildAspect(type: AspectType.trine, actualSeparation: separation),
+    ];
 
     test('既定は分類の優先度が高い側を主にする', () {
       const resolver = AspectOverlapResolver();
@@ -190,8 +191,7 @@ void main() {
       final input = overlapping();
       final resolved = resolver.resolve(input);
 
-      final total =
-          resolved.fold<int>(0, (sum, item) => sum + item.all.length);
+      final total = resolved.fold<int>(0, (sum, item) => sum + item.all.length);
       expect(total, input.length, reason: 'アスペクトが失われている');
     });
 
@@ -223,10 +223,7 @@ void main() {
         policy: AspectOverlapPolicy.narrowestOrb,
       );
       // セミスクエアのほうがオーブ 1.0 で狭い（セクスタイルは 14.0）。
-      expect(
-        byOrb.resolve(aspects).single.primary.type,
-        AspectType.semiSquare,
-      );
+      expect(byOrb.resolve(aspects).single.primary.type, AspectType.semiSquare);
 
       // 分類優先ならメジャーのセクスタイルが主。
       const byCategory = AspectOverlapResolver();
@@ -254,8 +251,9 @@ void main() {
     });
 
     test('重複がなければ候補は空', () {
-      final resolved = const AspectOverlapResolver()
-          .resolve(<Aspect>[buildAspect(type: AspectType.square)]).single;
+      final resolved = const AspectOverlapResolver().resolve(<Aspect>[
+        buildAspect(type: AspectType.square),
+      ]).single;
       expect(resolved.hasOverlap, isFalse);
       expect(resolved.alternatives, isEmpty);
       expect(resolved.all, hasLength(1));

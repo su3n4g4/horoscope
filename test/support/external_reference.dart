@@ -30,9 +30,9 @@ enum ExternalSourceKind {
   final String id;
 
   static ExternalSourceKind fromId(String id) => values.firstWhere(
-        (kind) => kind.id == id,
-        orElse: () => throw ArgumentError.value(id, 'kind', '未知のソース種別です'),
-      );
+    (kind) => kind.id == id,
+    orElse: () => throw ArgumentError.value(id, 'kind', '未知のソース種別です'),
+  );
 }
 
 /// 照合できるアングル。ハウス方式に依存しない点のみを対象にする。
@@ -45,9 +45,9 @@ enum ExternalAngle {
   final String id;
 
   static ExternalAngle fromId(String id) => values.firstWhere(
-        (angle) => angle.id == id,
-        orElse: () => throw ArgumentError.value(id, 'point', '未知のアングルです'),
-      );
+    (angle) => angle.id == id,
+    orElse: () => throw ArgumentError.value(id, 'point', '未知のアングルです'),
+  );
 }
 
 /// 照合時の条件。fixture の基準チャートと一致していなければ照合が無効になる。
@@ -102,11 +102,11 @@ class SignReading {
   });
 
   factory SignReading.fromJson(Map<String, dynamic> json) => SignReading(
-        signId: json['sign'] as String,
-        degrees: json['degrees'] as int,
-        minutes: json['minutes'] as int,
-        seconds: json['seconds'] as int?,
-      );
+    signId: json['sign'] as String,
+    degrees: json['degrees'] as int,
+    minutes: json['minutes'] as int,
+    seconds: json['seconds'] as int?,
+  );
 
   final String signId;
   final int degrees;
@@ -116,11 +116,11 @@ class SignReading {
   final int? seconds;
 
   double get longitude => longitudeFromSign(
-        signId: signId,
-        degrees: degrees,
-        minutes: minutes,
-        seconds: seconds,
-      );
+    signId: signId,
+    degrees: degrees,
+    minutes: minutes,
+    seconds: seconds,
+  );
 
   /// 秒が無い場合に残る表示丸めの幅（分）。
   double get roundingSlackArcminutes => seconds == null ? 0.5 : 0.0;
@@ -164,10 +164,7 @@ class ExternalBodyObservation {
 
 /// アングル 1 件の転記値。
 class ExternalAngleObservation {
-  const ExternalAngleObservation({
-    required this.angle,
-    required this.reading,
-  });
+  const ExternalAngleObservation({required this.angle, required this.reading});
 
   factory ExternalAngleObservation.fromJson(Map<String, dynamic> json) =>
       ExternalAngleObservation(
@@ -216,23 +213,25 @@ class ExternalReference {
         json['conditions'] as Map<String, dynamic>,
       ),
       bodies: ((json['observations'] as List<dynamic>?) ?? const [])
-          .map((entry) => ExternalBodyObservation.fromJson(
-                entry as Map<String, dynamic>,
-              ))
+          .map(
+            (entry) =>
+                ExternalBodyObservation.fromJson(entry as Map<String, dynamic>),
+          )
           .toList(growable: false),
       angles: ((json['angles'] as List<dynamic>?) ?? const [])
-          .map((entry) => ExternalAngleObservation.fromJson(
-                entry as Map<String, dynamic>,
-              ))
+          .map(
+            (entry) => ExternalAngleObservation.fromJson(
+              entry as Map<String, dynamic>,
+            ),
+          )
           .toList(growable: false),
     );
   }
 
-  factory ExternalReference.fromFile(String path) =>
-      ExternalReference.fromJson(
-        path,
-        jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>,
-      );
+  factory ExternalReference.fromFile(String path) => ExternalReference.fromJson(
+    path,
+    jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>,
+  );
 
   /// ディレクトリ内の全 JSON を読む。
   ///
@@ -241,12 +240,13 @@ class ExternalReference {
   static List<ExternalReference> loadAll(String directoryPath) {
     final directory = Directory(directoryPath);
     if (!directory.existsSync()) return const <ExternalReference>[];
-    final files = directory
-        .listSync()
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.json'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final files =
+        directory
+            .listSync()
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.json'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
     return files
         .map((file) => ExternalReference.fromFile(file.path))
         .toList(growable: false);

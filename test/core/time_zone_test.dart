@@ -93,8 +93,10 @@ void main() {
         zoneId: 'Asia/Tokyo',
         localWallClock: original,
       );
-      final back =
-          TimeZoneService.toZone(zoneId: 'Asia/Tokyo', utc: resolved.utc);
+      final back = TimeZoneService.toZone(
+        zoneId: 'Asia/Tokyo',
+        utc: resolved.utc,
+      );
       expect(back.hour, original.hour);
       expect(back.minute, original.minute);
       expect(back.day, original.day);

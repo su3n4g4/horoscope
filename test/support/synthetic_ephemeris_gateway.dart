@@ -19,8 +19,8 @@ class SyntheticEphemerisGateway implements EphemerisGateway {
     this.armc = 270.0,
     this.vertex = 180.0,
     this.equatorialAscendant = 0.0,
-  })  : longitudes = {...?longitudes},
-        speeds = {...?speeds};
+  }) : longitudes = {...?longitudes},
+       speeds = {...?speeds};
 
   /// 天体ごとの黄経。未設定の天体を要求すると例外になる（取りこぼしを検出するため）。
   final Map<EphemerisBody, double> longitudes;
@@ -49,10 +49,10 @@ class SyntheticEphemerisGateway implements EphemerisGateway {
 
   @override
   EphemerisEngineInfo get engineInfo => const EphemerisEngineInfo(
-        name: 'Synthetic',
-        version: 'test',
-        ephemerisFiles: <String>[],
-      );
+    name: 'Synthetic',
+    version: 'test',
+    ephemerisFiles: <String>[],
+  );
 
   @override
   Future<EphemerisPosition> position(
@@ -97,7 +97,8 @@ class SyntheticEphemerisGateway implements EphemerisGateway {
     required HouseSystem system,
     Zodiac zodiac = Zodiac.tropical,
   }) async {
-    final cusps = houseCusps ??
+    final cusps =
+        houseCusps ??
         List<double>.generate(12, (i) => (ascendant + 30.0 * i) % 360.0);
     return EphemerisHouses(
       system: system,

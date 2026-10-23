@@ -57,14 +57,14 @@ class _StubDisplaySettingsRepository implements DisplaySettingsRepository {
 }
 
 BirthData _savedBirthData() => BirthData(
-      id: 'self',
-      name: '保存済みの名前',
-      localWallClock: DateTime(1980, 7, 9, 5, 30),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: '保存済みの地名',
-      latitude: 35.0,
-      longitude: 139.0,
-    );
+  id: 'self',
+  name: '保存済みの名前',
+  localWallClock: DateTime(1980, 7, 9, 5, 30),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: '保存済みの地名',
+  latitude: 35.0,
+  longitude: 139.0,
+);
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -87,19 +87,14 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: BirthDataForm()),
-          ),
+          home: Scaffold(body: SingleChildScrollView(child: BirthDataForm())),
         ),
       ),
     );
   }
 
   testWidgets('保存済みの出生情報が入力欄に入る', (tester) async {
-    await pumpForm(
-      tester,
-      _StubBirthDataRepository(stored: _savedBirthData()),
-    );
+    await pumpForm(tester, _StubBirthDataRepository(stored: _savedBirthData()));
     await tester.pumpAndSettle();
 
     expect(find.text('保存済みの名前'), findsOneWidget);

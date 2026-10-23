@@ -24,14 +24,14 @@ import '../support/recorded_ephemeris_gateway.dart';
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
 BirthData buildReferenceBirthData() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 /// 向きを問わないペアの識別子。同一ペアの重複を数えるために使う。
 String _pairKey(Aspect aspect) {
@@ -177,10 +177,7 @@ void main() {
     test('このチャートが関わらないアスペクトは拒否される', () async {
       final chart = await calculator.calculate(birthData: birthData);
       final unrelated = Aspect(
-        from: const ChartPointRef(
-          chartType: ChartType.transit,
-          pointId: 'sun',
-        ),
+        from: const ChartPointRef(chartType: ChartType.transit, pointId: 'sun'),
         to: const ChartPointRef(
           chartType: ChartType.progressed,
           pointId: 'moon',
@@ -247,8 +244,9 @@ void main() {
     test('計算はされているが既定フィルタでは出ない', () async {
       final chart = await calculator.calculate(birthData: birthData);
 
-      final sensitive =
-          chart.aspects.where(isSensitivePointPair).toList(growable: false);
+      final sensitive = chart.aspects
+          .where(isSensitivePointPair)
+          .toList(growable: false);
       final shown = AspectFilter.defaults().apply(chart.aspects);
 
       // 計算結果には含まれる（0 件のこともあるが、その場合も矛盾はない）。
@@ -256,16 +254,14 @@ void main() {
         expect(shown, isNot(contains(aspect)));
       }
       // 天体が絡むものは残る。
-      expect(
-        shown.every((aspect) => !isSensitivePointPair(aspect)),
-        isTrue,
-      );
+      expect(shown.every((aspect) => !isSensitivePointPair(aspect)), isTrue);
     });
 
     test('有効化すると現れる', () async {
       final chart = await calculator.calculate(birthData: birthData);
-      final withSensitive =
-          AspectFilter.defaults().withSensitivePointPairs(true);
+      final withSensitive = AspectFilter.defaults().withSensitivePointPairs(
+        true,
+      );
 
       expect(
         withSensitive.apply(chart.aspects).length,
@@ -298,10 +294,7 @@ void main() {
       // 天体位置の実測値には触っていない。
       expect(AspectType.trinovile.exactAngle, AspectType.trine.exactAngle);
       final overlapping = <Aspect>[
-        for (final type in <AspectType>[
-          AspectType.trine,
-          AspectType.trinovile,
-        ])
+        for (final type in <AspectType>[AspectType.trine, AspectType.trinovile])
           Aspect(
             from: sun,
             to: moon,

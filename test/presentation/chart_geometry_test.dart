@@ -160,10 +160,11 @@ void main() {
     });
 
     test('近すぎる点が押し広げられる', () {
-      final spread = spreadLongitudes(
-        <double>[100.0, 101.0, 102.0],
-        minimumSeparationDegrees: 8.0,
-      );
+      final spread = spreadLongitudes(<double>[
+        100.0,
+        101.0,
+        102.0,
+      ], minimumSeparationDegrees: 8.0);
       final sorted = <double>[...spread]..sort();
       for (var index = 0; index + 1 < sorted.length; index++) {
         expect(
@@ -175,10 +176,11 @@ void main() {
 
     test('元の並び順が保たれる', () {
       // 入力と同じ添字で対応が取れること。
-      final spread = spreadLongitudes(
-        <double>[100.0, 101.0, 102.0],
-        minimumSeparationDegrees: 8.0,
-      );
+      final spread = spreadLongitudes(<double>[
+        100.0,
+        101.0,
+        102.0,
+      ], minimumSeparationDegrees: 8.0);
       expect(spread, hasLength(3));
       expect(spread[0], lessThan(spread[1]));
       expect(spread[1], lessThan(spread[2]));
@@ -186,19 +188,21 @@ void main() {
 
     test('重心は大きく動かない', () {
       // 押し広げても全体が片側へ流れない。
-      final spread = spreadLongitudes(
-        <double>[100.0, 101.0, 102.0],
-        minimumSeparationDegrees: 8.0,
-      );
+      final spread = spreadLongitudes(<double>[
+        100.0,
+        101.0,
+        102.0,
+      ], minimumSeparationDegrees: 8.0);
       final mean = spread.reduce((a, b) => a + b) / spread.length;
       expect(mean, closeTo(101.0, 1.0));
     });
 
     test('0°/360° を跨いでも広げられる', () {
-      final spread = spreadLongitudes(
-        <double>[358.0, 359.0, 0.5],
-        minimumSeparationDegrees: 8.0,
-      );
+      final spread = spreadLongitudes(<double>[
+        358.0,
+        359.0,
+        0.5,
+      ], minimumSeparationDegrees: 8.0);
       for (final value in spread) {
         expect(value, greaterThanOrEqualTo(0.0));
         expect(value, lessThan(360.0));
@@ -208,10 +212,7 @@ void main() {
     test('入らない数なら均等割りにする', () {
       // 40 点に 10° ずつは取れない（400° 必要）。無限に押し合わないこと。
       final input = List<double>.generate(40, (index) => 100.0 + index * 0.1);
-      final spread = spreadLongitudes(
-        input,
-        minimumSeparationDegrees: 10.0,
-      );
+      final spread = spreadLongitudes(input, minimumSeparationDegrees: 10.0);
 
       expect(spread, hasLength(40));
       final sorted = <double>[...spread]..sort();
@@ -221,7 +222,10 @@ void main() {
     });
 
     test('1 点や 0 点でも落ちない', () {
-      expect(spreadLongitudes(<double>[], minimumSeparationDegrees: 8.0), isEmpty);
+      expect(
+        spreadLongitudes(<double>[], minimumSeparationDegrees: 8.0),
+        isEmpty,
+      );
       expect(
         spreadLongitudes(<double>[42.0], minimumSeparationDegrees: 8.0),
         <double>[42.0],

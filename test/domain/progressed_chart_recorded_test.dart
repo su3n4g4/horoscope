@@ -67,9 +67,9 @@ void main() {
     yearLength = ProgressionYearLength.fromId(
       reference['progressedYearLength'] as String,
     );
-    natal = await NatalChartCalculator(gateway: gateway).calculate(
-      birthData: birthData,
-    );
+    natal = await NatalChartCalculator(
+      gateway: gateway,
+    ).calculate(birthData: birthData);
   });
 
   Future<HoroscopeChart> buildProgressed() => calculator.calculate(
@@ -107,10 +107,7 @@ void main() {
       // 出生から約 33 日。太陽は 1°/日 なので 30° 以上動いている。
       final natalSun = natal.planetOf(EphemerisBody.sun)!;
       final progressedSun = progressed.planetOf(EphemerisBody.sun)!;
-      expect(
-        progressedSun.longitude,
-        isNot(closeTo(natalSun.longitude, 1e-6)),
-      );
+      expect(progressedSun.longitude, isNot(closeTo(natalSun.longitude, 1e-6)));
     });
 
     test('太陽の進みが約 1°/日（天文学的事実による検証）', () async {
@@ -131,10 +128,7 @@ void main() {
       final progressedMoon = progressed.planetOf(EphemerisBody.moon)!;
 
       // 近似式で済ませていれば、この速度は fixture の実測値と合わない。
-      expect(
-        progressedMoon.longitudeSpeedPerDay,
-        inInclusiveRange(11.0, 15.5),
-      );
+      expect(progressedMoon.longitudeSpeedPerDay, inInclusiveRange(11.0, 15.5));
     });
   });
 

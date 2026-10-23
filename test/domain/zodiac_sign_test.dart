@@ -106,7 +106,8 @@ void main() {
     test('開始黄経 + サイン内度数が元の黄経に戻る', () {
       for (double longitude = 0.0; longitude < 360.0; longitude += 0.37) {
         final sign = ZodiacSign.of(longitude);
-        final rebuilt = sign.startLongitude + ZodiacSign.degreeInSign(longitude);
+        final rebuilt =
+            sign.startLongitude + ZodiacSign.degreeInSign(longitude);
         expect(rebuilt, closeTo(normalizeDegrees(longitude), 1e-9));
       }
     });
@@ -154,10 +155,7 @@ void main() {
     // 共通化すると外部照合が「自分で自分を検証する」構造になるため。
     // 2 つが独立したまま一致することを確認しておく。
     test('サイン ID の並びが一致する', () {
-      expect(
-        ZodiacSign.values.map((sign) => sign.id).toList(),
-        zodiacSignIds,
-      );
+      expect(ZodiacSign.values.map((sign) => sign.id).toList(), zodiacSignIds);
     });
 
     test('全周でサイン判定が一致する', () {

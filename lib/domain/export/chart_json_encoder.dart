@@ -21,6 +21,7 @@ library;
 import 'dart:convert';
 
 import '../../core/app_version.dart';
+import '../../core/time_zone.dart';
 import '../ephemeris/ephemeris_gateway.dart';
 import '../model/aspect.dart';
 import '../model/aspect_type.dart';
@@ -97,7 +98,10 @@ class ChartJsonEncoder {
   // ------------------------------------------------------------------
 
   Map<String, Object?> _metadata() => <String, Object?>{
-    'generatedAt': generatedAt.toIso8601String(),
+    // **オフセット付きで書く**（spec の `metadata` の決まり）。
+    // ローカル時刻のまま出すと「どの地域の時刻か」が読めず、
+    // ファイル名（UTC）とも食い違って見える。
+    'generatedAt': generatedAt.toUtc().toIso8601String(),
     'appVersion': appVersion,
     // エンジン名と版数はハードコードせずゲートウェイから取る。
     'calculationEngine': engineInfo.name,
@@ -189,7 +193,13 @@ class ChartJsonEncoder {
     'name': data.name,
     'localDateTime': data.localWallClock.toIso8601String(),
     'timeZone': data.timeZoneId,
-    'utcDateTime': natal.julianDay.toUtc().toIso8601String(),
+    // **実際に計算へ渡した UTC をそのまま出す。**
+    // ユリウス日（double）から逆算すると、往復の丸めで数マイクロ秒
+    // ずれた時刻が出る（`...T11:01:00.000010Z` のような値になる）。
+    'utcDateTime': TimeZoneService.resolve(
+      zoneId: data.timeZoneId,
+      localWallClock: data.localWallClock,
+    ).utc.toIso8601String(),
     // 計算の起点。角度ではないので丸めない。
     'julianDay': natal.julianDay.value,
     'placeName': data.placeName,

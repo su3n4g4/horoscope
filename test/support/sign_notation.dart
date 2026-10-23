@@ -55,7 +55,8 @@ class SignPosition {
 
   String get signId => zodiacSignIds[signIndex];
 
-  String get dms => '$degrees°'
+  String get dms =>
+      '$degrees°'
       "${minutes.toString().padLeft(2, '0')}'"
       '${seconds.toString().padLeft(2, '0')}"';
 
@@ -73,7 +74,7 @@ class SignPosition {
 SignPosition toSignPosition(double longitude) {
   final totalArcseconds =
       (normalizeDegrees(longitude) * _arcsecondsPerDegree).round() %
-          _arcsecondsPerCircle;
+      _arcsecondsPerCircle;
   final withinSign = totalArcseconds % _arcsecondsPerSign;
   return SignPosition(
     signIndex: totalArcseconds ~/ _arcsecondsPerSign,

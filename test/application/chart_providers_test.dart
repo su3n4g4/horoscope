@@ -28,14 +28,14 @@ import '../support/recorded_ephemeris_gateway.dart';
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
 BirthData buildReferenceBirthData() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 /// 問い合わせ回数を数えるゲートウェイ。
 ///
@@ -59,8 +59,7 @@ class CountingEphemerisGateway implements EphemerisGateway {
     JulianDay julianDay,
     EphemerisBody body, {
     Zodiac zodiac = Zodiac.tropical,
-  }) =>
-      _inner.position(julianDay, body, zodiac: zodiac);
+  }) => _inner.position(julianDay, body, zodiac: zodiac);
 
   @override
   Future<Map<EphemerisBody, EphemerisPosition>> positions(
@@ -177,7 +176,8 @@ void main() {
   tearDown(() => container.dispose());
 
   Future<void> setUpChart() async {
-    container.read(birthDataProvider.notifier).state = buildReferenceBirthData();
+    container.read(birthDataProvider.notifier).state =
+        buildReferenceBirthData();
     await container.read(natalChartProvider.future);
   }
 
@@ -251,9 +251,11 @@ void main() {
       await setUpChart();
       final before = gateway.positionsCallCount;
 
-      container.read(aspectFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(const <AspectCategory>[AspectCategory.major]);
+      container
+          .read(aspectFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(
+        const <AspectCategory>[AspectCategory.major],
+      );
       container.read(visibleAspectsProvider);
 
       expect(gateway.positionsCallCount, before);
@@ -318,9 +320,11 @@ void main() {
       final chart = await container.read(natalChartProvider.future);
       final total = chart!.aspects.length;
 
-      container.read(aspectFilterProvider.notifier).state =
-          AspectFilter.defaults()
-              .withCategories(const <AspectCategory>[AspectCategory.harmonic7]);
+      container
+          .read(aspectFilterProvider.notifier)
+          .state = AspectFilter.defaults().withCategories(
+        const <AspectCategory>[AspectCategory.harmonic7],
+      );
       container.read(visibleAspectsProvider);
 
       final chartAfter = await container.read(natalChartProvider.future);
@@ -331,8 +335,10 @@ void main() {
   group('導出ビュー', () {
     test('既定では Lilith と小惑星が表示されない（D-09）', () async {
       await setUpChart();
-      final visibleIds =
-          container.read(visiblePointsProvider).map((p) => p.id).toSet();
+      final visibleIds = container
+          .read(visiblePointsProvider)
+          .map((p) => p.id)
+          .toSet();
 
       expect(visibleIds, contains('sun'));
       expect(visibleIds, contains('ascendant'));
@@ -347,8 +353,10 @@ void main() {
       container.read(pointDisplayFilterProvider.notifier).state =
           const PointDisplayFilter(enabledGroups: <ChartPointGroup>{});
 
-      final visibleIds =
-          container.read(visiblePointsProvider).map((p) => p.id).toSet();
+      final visibleIds = container
+          .read(visiblePointsProvider)
+          .map((p) => p.id)
+          .toSet();
       expect(
         visibleIds,
         containsAll(<String>['ascendant', 'midheaven', 'descendant', 'ic']),
@@ -357,8 +365,10 @@ void main() {
 
     test('表示されていない点のアスペクト線は引かれない', () async {
       await setUpChart();
-      final visibleIds =
-          container.read(visiblePointsProvider).map((p) => p.id).toSet();
+      final visibleIds = container
+          .read(visiblePointsProvider)
+          .map((p) => p.id)
+          .toSet();
 
       for (final aspect in container.read(visibleAspectsProvider)) {
         expect(visibleIds, contains(aspect.from.pointId));
@@ -368,10 +378,7 @@ void main() {
 
     test('選択した点に関係するアスペクトだけ取り出せる', () async {
       await setUpChart();
-      const sunRef = ChartPointRef(
-        chartType: ChartType.natal,
-        pointId: 'sun',
-      );
+      const sunRef = ChartPointRef(chartType: ChartType.natal, pointId: 'sun');
       container.read(selectedChartPointProvider.notifier).state = sunRef;
 
       final related = container.read(selectedPointAspectsProvider);

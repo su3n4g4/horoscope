@@ -31,8 +31,12 @@ final aiExportScopeProvider = StateProvider<AiExportScope>(
 );
 
 /// 出力時刻を返す時計。テストで固定するために provider 経由にする。
+///
+/// **UTC で返す。** 出力にはオフセット付きで書く決まり
+/// （docs/ai-export-spec.md）なので、どの地域の時刻か分からない値を
+/// この層へ持ち込まない。ファイル名も UTC で付ける。
 final exportClockProvider = Provider<DateTime Function()>(
-  (ref) => DateTime.now,
+  (ref) => () => DateTime.now().toUtc(),
 );
 
 /// 出力に含めるチャート。**内側から外側の順**で、先頭はネイタル。

@@ -52,8 +52,7 @@ void main() {
 
   group('天体位置の再生', () {
     test('全 20 天体・計算点が引ける', () async {
-      final positions =
-          await gateway.positions(natalJd, EphemerisBody.values);
+      final positions = await gateway.positions(natalJd, EphemerisBody.values);
       expect(positions.length, EphemerisBody.values.length);
       for (final entry in positions.entries) {
         expect(
@@ -82,10 +81,10 @@ void main() {
     });
 
     test('トゥルーノードとミーンノードは 2° 以内で異なる', () async {
-      final positions = await gateway.positions(
-        natalJd,
-        [EphemerisBody.trueNode, EphemerisBody.meanNode],
-      );
+      final positions = await gateway.positions(natalJd, [
+        EphemerisBody.trueNode,
+        EphemerisBody.meanNode,
+      ]);
       final trueNode = positions[EphemerisBody.trueNode]!.longitude;
       final meanNode = positions[EphemerisBody.meanNode]!.longitude;
 
@@ -94,10 +93,10 @@ void main() {
     });
 
     test('ミーン Lilith とトゥルー Lilith は別の値', () async {
-      final positions = await gateway.positions(
-        natalJd,
-        [EphemerisBody.meanLilith, EphemerisBody.osculatingLilith],
-      );
+      final positions = await gateway.positions(natalJd, [
+        EphemerisBody.meanLilith,
+        EphemerisBody.osculatingLilith,
+      ]);
       expect(
         separationDegrees(
           positions[EphemerisBody.meanLilith]!.longitude,

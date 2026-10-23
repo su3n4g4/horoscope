@@ -24,12 +24,7 @@ Aspect buildAspect({
   AspectType type = AspectType.trine,
   double actualSeparation = 121.0,
 }) =>
-    Aspect(
-      from: from,
-      to: to,
-      type: type,
-      actualSeparation: actualSeparation,
-    );
+    Aspect(from: from, to: to, type: type, actualSeparation: actualSeparation);
 
 void main() {
   group('構築の検証', () {
@@ -49,17 +44,11 @@ void main() {
       );
       // 境界は許容する。
       expect(
-        () => buildAspect(
-          type: AspectType.conjunction,
-          actualSeparation: 0.0,
-        ),
+        () => buildAspect(type: AspectType.conjunction, actualSeparation: 0.0),
         returnsNormally,
       );
       expect(
-        () => buildAspect(
-          type: AspectType.opposition,
-          actualSeparation: 180.0,
-        ),
+        () => buildAspect(type: AspectType.opposition, actualSeparation: 180.0),
         returnsNormally,
       );
     });
@@ -102,7 +91,10 @@ void main() {
 
     test('導出値を別フィールドで持たない（食い違いが起きない）', () {
       for (final type in AspectType.values) {
-        final aspect = buildAspect(type: type, actualSeparation: type.exactAngle);
+        final aspect = buildAspect(
+          type: type,
+          actualSeparation: type.exactAngle,
+        );
         expect(aspect.category, type.category);
         expect(aspect.exactAngle, type.exactAngle);
       }

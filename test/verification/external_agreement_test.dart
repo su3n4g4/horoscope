@@ -75,7 +75,8 @@ void main() {
     expect(
       references,
       isNotEmpty,
-      reason: '$_externalDirectory に外部ソースの転記ファイルがありません。'
+      reason:
+          '$_externalDirectory に外部ソースの転記ファイルがありません。'
           'docs/external-verification.md を参照してください。',
     );
   });
@@ -137,7 +138,8 @@ void main() {
         expect(
           reference.toleranceArcminutes,
           lessThanOrEqualTo(_maxAllowedToleranceArcminutes),
-          reason: '${reference.filePath}: 許容誤差 '
+          reason:
+              '${reference.filePath}: 許容誤差 '
               "${reference.toleranceArcminutes}' は上限 "
               "$_maxAllowedToleranceArcminutes' を超えています。"
               'これ以上広げると検出したい系統誤差を隠します。',
@@ -162,11 +164,9 @@ void main() {
         );
         expect(
           natalJd.value,
-          closeTo(
-            (fixtureReference['natalJulianDay'] as num).toDouble(),
-            1e-9,
-          ),
-          reason: '照合した日時が fixture の基準チャートと一致しません。'
+          closeTo((fixtureReference['natalJulianDay'] as num).toDouble(), 1e-9),
+          reason:
+              '照合した日時が fixture の基準チャートと一致しません。'
               '基準チャートを変えたなら、外部ソースとの照合もやり直してください。',
         );
       });
@@ -180,7 +180,8 @@ void main() {
         expect(
           reference.verifiedAgainstEngineVersion,
           fixtureEngineVersion,
-          reason: '照合時のエンジン版数 '
+          reason:
+              '照合時のエンジン版数 '
               '(${reference.verifiedAgainstEngineVersion}) と '
               'fixture のエンジン版数 ($fixtureEngineVersion) が違います。'
               'エンジンが変わったので外部ソースとの照合をやり直してください。',
@@ -190,16 +191,18 @@ void main() {
       for (final observation in reference.bodies) {
         test('${observation.body.id} が外部ソースと一致する', () async {
           final recorded = await gateway.position(natalJd, observation.body);
-          final allowed = reference.toleranceArcminutes +
+          final allowed =
+              reference.toleranceArcminutes +
               observation.roundingSlackArcminutes;
           final differenceArcminutes =
               separationDegrees(recorded.longitude, observation.longitude) *
-                  60.0;
+              60.0;
 
           expect(
             differenceArcminutes,
             lessThanOrEqualTo(allowed),
-            reason: '${observation.body.id}: '
+            reason:
+                '${observation.body.id}: '
                 'fixture=${toSignPosition(recorded.longitude)} '
                 '(${recorded.longitude}°) / '
                 '外部=$observation '
@@ -232,7 +235,8 @@ void main() {
             ExternalAngle.midheaven => houses.midheaven,
             ExternalAngle.vertex => houses.vertex,
           };
-          final allowed = reference.toleranceArcminutes +
+          final allowed =
+              reference.toleranceArcminutes +
               observation.roundingSlackArcminutes;
           final differenceArcminutes =
               separationDegrees(recorded, observation.longitude) * 60.0;
@@ -240,7 +244,8 @@ void main() {
           expect(
             differenceArcminutes,
             lessThanOrEqualTo(allowed),
-            reason: '${observation.angle.id}: '
+            reason:
+                '${observation.angle.id}: '
                 'fixture=${toSignPosition(recorded)} ($recorded°) / '
                 '外部=$observation (${observation.longitude}°) / '
                 "差=${differenceArcminutes.toStringAsFixed(2)}' "

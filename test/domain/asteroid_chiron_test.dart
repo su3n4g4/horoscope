@@ -16,37 +16,37 @@ AsteroidPosition buildAsteroid({
   double longitude = 30.62,
   double longitudeSpeedPerDay = 0.27,
   int? house = 8,
-}) =>
-    AsteroidPosition(
-      asteroidType: type,
-      longitude: longitude,
-      latitude: -5.18,
-      distanceAu: 2.7,
-      longitudeSpeedPerDay: longitudeSpeedPerDay,
-      house: house,
-    );
+}) => AsteroidPosition(
+  asteroidType: type,
+  longitude: longitude,
+  latitude: -5.18,
+  distanceAu: 2.7,
+  longitudeSpeedPerDay: longitudeSpeedPerDay,
+  house: house,
+);
 
 ChironPosition buildChiron({
   double longitude = 157.68,
   double longitudeSpeedPerDay = -0.068,
   int? house = 12,
-}) =>
-    ChironPosition(
-      longitude: longitude,
-      latitude: -6.27,
-      distanceAu: 9.1,
-      longitudeSpeedPerDay: longitudeSpeedPerDay,
-      house: house,
-    );
+}) => ChironPosition(
+  longitude: longitude,
+  latitude: -6.27,
+  distanceAu: 9.1,
+  longitudeSpeedPerDay: longitudeSpeedPerDay,
+  house: house,
+);
 
 void main() {
   group('AsteroidType', () {
     test('MVP は 4 大小惑星', () {
       expect(AsteroidType.values, hasLength(4));
-      expect(
-        AsteroidType.values.map((type) => type.id).toList(),
-        <String>['ceres', 'pallas', 'juno', 'vesta'],
-      );
+      expect(AsteroidType.values.map((type) => type.id).toList(), <String>[
+        'ceres',
+        'pallas',
+        'juno',
+        'vesta',
+      ]);
     });
 
     test('Chiron は含まない', () {
@@ -165,10 +165,7 @@ void main() {
     });
 
     test('アングルは動かないので MovingChartPoint ですらない', () {
-      final angle = AnglePosition(
-        kind: AngleKind.ascendant,
-        longitude: 172.3,
-      );
+      final angle = AnglePosition(kind: AngleKind.ascendant, longitude: 172.3);
       expect(angle, isNot(isA<BodyPosition>()));
       expect(angle, isNot(isA<MovingChartPoint>()));
     });

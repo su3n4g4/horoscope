@@ -70,8 +70,9 @@ void main() {
     for (final file in _dartFilesIn(libraryDirectory)) {
       final relativePath = _normalize(file.path);
       final imports = _importsOf(file);
-      final usesSweph =
-          imports.any((import) => import.startsWith('package:sweph/'));
+      final usesSweph = imports.any(
+        (import) => import.startsWith('package:sweph/'),
+      );
       if (!usesSweph) continue;
       if (relativePath.startsWith(_swephAllowedDirectory)) continue;
       violations.add(relativePath);
@@ -80,7 +81,8 @@ void main() {
     expect(
       violations,
       isEmpty,
-      reason: 'package:sweph は $_swephAllowedDirectory 配下でのみ import できます:\n'
+      reason:
+          'package:sweph は $_swephAllowedDirectory 配下でのみ import できます:\n'
           '${violations.join('\n')}',
     );
   });

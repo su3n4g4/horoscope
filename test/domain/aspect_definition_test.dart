@@ -23,8 +23,9 @@ void main() {
 
     test('優先度はメジャーが最上位で、重複しない', () {
       expect(AspectCategory.major.priority, 0);
-      final priorities =
-          AspectCategory.values.map((category) => category.priority).toList();
+      final priorities = AspectCategory.values
+          .map((category) => category.priority)
+          .toList();
       expect(priorities.toSet(), hasLength(5));
       expect(priorities, List<int>.generate(5, (index) => index));
     });
@@ -66,7 +67,11 @@ void main() {
 
     test('内部 ID に日本語が混ざらない', () {
       for (final type in AspectType.values) {
-        expect(RegExp(r'^[a-zA-Z]+$').hasMatch(type.id), isTrue, reason: type.id);
+        expect(
+          RegExp(r'^[a-zA-Z]+$').hasMatch(type.id),
+          isTrue,
+          reason: type.id,
+        );
       }
     });
 
@@ -152,17 +157,18 @@ void main() {
     });
 
     test('メジャーが最も広く、ハーモニックが最も狭い', () {
-      final majorMin = AspectType.inCategory(AspectCategory.major)
-          .map((type) => type.defaultOrbDegrees)
-          .reduce((a, b) => a < b ? a : b);
-      final harmonicMax = <AspectCategory>[
-        AspectCategory.harmonic5,
-        AspectCategory.harmonic7,
-        AspectCategory.harmonic9,
-      ]
-          .expand(AspectType.inCategory)
-          .map((type) => type.defaultOrbDegrees)
-          .reduce((a, b) => a > b ? a : b);
+      final majorMin = AspectType.inCategory(
+        AspectCategory.major,
+      ).map((type) => type.defaultOrbDegrees).reduce((a, b) => a < b ? a : b);
+      final harmonicMax =
+          <AspectCategory>[
+                AspectCategory.harmonic5,
+                AspectCategory.harmonic7,
+                AspectCategory.harmonic9,
+              ]
+              .expand(AspectType.inCategory)
+              .map((type) => type.defaultOrbDegrees)
+              .reduce((a, b) => a > b ? a : b);
 
       expect(harmonicMax, lessThanOrEqualTo(majorMin));
     });
@@ -195,8 +201,9 @@ void main() {
   group('実装上の制約', () {
     test('7 ハーモニックの角度がリテラルで書かれていない', () {
       // CLAUDE.md と skill が明示している制約。機械的に確認する。
-      final source =
-          File('lib/domain/model/aspect_type.dart').readAsStringSync();
+      final source = File(
+        'lib/domain/model/aspect_type.dart',
+      ).readAsStringSync();
       for (final literal in <String>['51.428', '102.857', '154.285']) {
         expect(
           source.contains(literal),

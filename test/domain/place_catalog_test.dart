@@ -163,10 +163,7 @@ void main() {
     });
 
     test('タイムゾーンが空なら作れない', () {
-      expect(
-        () => buildPlace(name: 'X', timeZoneId: ''),
-        throwsArgumentError,
-      );
+      expect(() => buildPlace(name: 'X', timeZoneId: ''), throwsArgumentError);
     });
   });
 }

@@ -17,9 +17,9 @@ void main() {
     const ascendant = 172.3;
 
     bool isDay(double sunLongitude) => PartOfFortunePosition.isDayChartFor(
-          ascendantLongitude: ascendant,
-          sunLongitude: sunLongitude,
-        );
+      ascendantLongitude: ascendant,
+      sunLongitude: sunLongitude,
+    );
 
     test('ASC の先 180° 未満は夜（第 1〜6 ハウス）', () {
       expect(isDay(ascendant + 1.0), isFalse);
@@ -36,11 +36,7 @@ void main() {
     test('境界はカスプの慣習に揃える', () {
       // 「カスプ以上はそのカスプが始めるハウス」に合わせる。
       expect(isDay(ascendant), isFalse, reason: 'ASC ちょうどは第 1 ハウス = 夜');
-      expect(
-        isDay(ascendant + 180.0),
-        isTrue,
-        reason: 'DSC ちょうどは第 7 ハウス = 昼',
-      );
+      expect(isDay(ascendant + 180.0), isTrue, reason: 'DSC ちょうどは第 7 ハウス = 昼');
     });
 
     test('0°/360° を跨いでも正しい', () {

@@ -156,8 +156,9 @@ void main() {
     });
 
     test('日本語で引ける地点が大半を占める', () {
-      final withJapanese =
-          catalog.places.where((place) => place.nameJa != null).length;
+      final withJapanese = catalog.places
+          .where((place) => place.nameJa != null)
+          .length;
       expect(withJapanese / catalog.length, greaterThan(0.5));
     });
 

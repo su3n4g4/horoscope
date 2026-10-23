@@ -27,8 +27,10 @@ void main() {
 
     test('分は 2 桁ゼロ詰め', () {
       // 210° + 1/60° = scorpio 0°01'00"
-      expect(toSignPosition(210.0 + 1.0 / 60.0).toString(),
-          'scorpio 0°01\'00"');
+      expect(
+        toSignPosition(210.0 + 1.0 / 60.0).toString(),
+        'scorpio 0°01\'00"',
+      );
     });
 
     test('丸めで桁上げしてもサインと度分秒が整合する', () {
@@ -57,8 +59,11 @@ void main() {
     test('サイン内度数は 0〜29 に収まる', () {
       for (var degrees = 0; degrees < 360; degrees++) {
         final position = toSignPosition(degrees + 0.5);
-        expect(position.degrees, inInclusiveRange(0, 29),
-            reason: '$degrees° でサイン内度数が範囲外');
+        expect(
+          position.degrees,
+          inInclusiveRange(0, 29),
+          reason: '$degrees° でサイン内度数が範囲外',
+        );
       }
     });
   });

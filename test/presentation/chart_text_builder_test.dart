@@ -54,9 +54,9 @@ void main() {
   setUp(() async {
     gateway = RecordedEphemerisGateway.fromFile(_fixturePath);
     birthData = buildReferenceBirthData();
-    natal = await NatalChartCalculator(gateway: gateway).calculate(
-      birthData: birthData,
-    );
+    natal = await NatalChartCalculator(
+      gateway: gateway,
+    ).calculate(birthData: birthData);
     transit = await TransitChartCalculator(gateway: gateway).calculate(
       birthData: birthData,
       targetUtc: _localToUtc('transitLocal'),
@@ -90,17 +90,11 @@ void main() {
     });
 
     test('チャートが無ければ拒否される', () {
-      expect(
-        () => build(charts: <HoroscopeChart>[]),
-        throwsStateError,
-      );
+      expect(() => build(charts: <HoroscopeChart>[]), throwsStateError);
     });
 
     test('先頭がネイタルでなければ拒否される', () {
-      expect(
-        () => build(charts: <HoroscopeChart>[transit]),
-        throwsStateError,
-      );
+      expect(() => build(charts: <HoroscopeChart>[transit]), throwsStateError);
     });
 
     test('1 枚のときはクロスチャートの見出しを出さない', () {
@@ -114,7 +108,13 @@ void main() {
 
       // どちらか一方だと受け取った側が変換をやり直して誤差を生む。
       expect(text, contains('1994年2月4日 20:01（Asia/Tokyo）'));
-      expect(text, contains('UTC: ${natal.julianDay.toUtc().toIso8601String()}'));
+      final resolved = TimeZoneService.resolve(
+        zoneId: birthData.timeZoneId,
+        localWallClock: birthData.localWallClock,
+      ).utc;
+      expect(text, contains('UTC: ${resolved.toIso8601String()}'));
+      // ユリウス日からの逆算だと数マイクロ秒ずれた時刻が出る。
+      expect(resolved.microsecond, 0);
       expect(text, contains('ユリウス日: ${natal.julianDay.value}'));
     });
 
@@ -133,6 +133,52 @@ void main() {
       expect(settings.progressionYearLength.id, 'siderealYear');
     });
 
+    test('出力日時はオフセット付きで書く', () {
+      final text = build();
+
+      // ローカル時刻のまま出すと、どの地域の時刻か読めず
+      // ファイル名（UTC）とも食い違って見える。
+      expect(text, contains(_generatedAt.toUtc().toIso8601String()));
+      expect(text, contains('Z'));
+      // 人が読む形も併記する（基準地点のローカル）。
+      expect(text, contains('2026年10月23日'));
+    });
+
+    test('ローカル時刻を渡してもオフセット付きで出る', () {
+      final local = DateTime(2026, 10, 23, 19, 32, 17);
+      expect(local.isUtc, isFalse);
+
+      final text = buildAiExportText(
+        charts: <HoroscopeChart>[natal],
+        crossChartAspects: const <Aspect>[],
+        settings: CalculationSettings.defaults(),
+        scope: AiExportScope.all(),
+        engineInfo: gateway.engineInfo,
+        generatedAt: local,
+      );
+
+      expect(text, contains(local.toUtc().toIso8601String()));
+      expect(text, isNot(contains('出力日時: 2026-10-23T19:32:17.000\n')));
+    });
+    test('昼夜の判定を書く', () {
+      // 境界の扱いが流派で分かれるので、式だけでは後から確かめられない。
+      final text = build();
+      final isDay = natal.partOfFortune!.isDayChart;
+      expect(text, contains('（判定: ${isDay ? '昼' : '夜'}）'));
+    });
+
+    test('天体の行に余分な空白を入れない', () {
+      final text = build();
+      // 等幅でないので桁揃えは効かない。詰め物は空白として残るだけ。
+      expect(text, isNot(contains('月 　')));
+    });
+
+    test('名前が空なら行を出さない', () {
+      final text = build();
+      // 基準チャートには名前が入っている。
+      expect(text, contains('名前: ${birthData.name}'));
+      expect(text, isNot(contains('名前: \n')));
+    });
     test('計算エンジンの版数を書く', () {
       expect(
         build(),

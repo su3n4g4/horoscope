@@ -20,14 +20,13 @@ LunarNodePosition buildNorthNode({
   double longitude = 239.27,
   double longitudeSpeedPerDay = -0.053,
   int? house = 3,
-}) =>
-    LunarNodePosition(
-      direction: LunarNodeDirection.north,
-      nodeType: nodeType,
-      longitude: longitude,
-      longitudeSpeedPerDay: longitudeSpeedPerDay,
-      house: house,
-    );
+}) => LunarNodePosition(
+  direction: LunarNodeDirection.north,
+  nodeType: nodeType,
+  longitude: longitude,
+  longitudeSpeedPerDay: longitudeSpeedPerDay,
+  house: house,
+);
 
 void main() {
   group('LunarNodeDirection', () {
@@ -202,10 +201,7 @@ void main() {
 
     test('アングルは動かないので含まれない', () {
       // 型で区別できること。Part of Fortune も同様（Phase 2 の後続タスク）。
-      final angle = AnglePosition(
-        kind: AngleKind.ascendant,
-        longitude: 172.3,
-      );
+      final angle = AnglePosition(kind: AngleKind.ascendant, longitude: 172.3);
       expect(angle, isNot(isA<MovingChartPoint>()));
       expect(angle, isA<ChartPoint>());
     });

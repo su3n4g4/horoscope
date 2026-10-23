@@ -96,10 +96,7 @@ void main() {
       // SIL OFL は再配布時にライセンス全文の添付を求める。
       final license = File('assets/fonts/OFL.txt');
       expect(license.existsSync(), isTrue);
-      expect(
-        license.readAsStringSync(),
-        contains('SIL OPEN FONT LICENSE'),
-      );
+      expect(license.readAsStringSync(), contains('SIL OPEN FONT LICENSE'));
     });
   });
 
@@ -156,7 +153,8 @@ void main() {
         expect(
           symbols.hasGlyphFor(codePoint),
           isFalse,
-          reason: 'U+${codePoint.toRadixString(16)} は同梱フォントにある。'
+          reason:
+              'U+${codePoint.toRadixString(16)} は同梱フォントにある。'
               'codePointsFromSystemFont から外せる',
         );
       }

@@ -117,10 +117,11 @@ void main() {
       );
 
       final listed = await repository.list();
-      expect(
-        listed.map((saved) => saved.savedAt.day).toList(),
-        <int>[23, 22, 21],
-      );
+      expect(listed.map((saved) => saved.savedAt.day).toList(), <int>[
+        23,
+        22,
+        21,
+      ]);
     });
 
     test('自分が付けた名前以外は一覧に出さない', () async {
@@ -171,10 +172,7 @@ void main() {
         savedAt: DateTime.utc(2026, 10, 23),
         sizeInBytes: 0,
       );
-      expect(
-        () => repository.read(missing),
-        throwsA(isA<StorageException>()),
-      );
+      expect(() => repository.read(missing), throwsA(isA<StorageException>()));
     });
   });
 }

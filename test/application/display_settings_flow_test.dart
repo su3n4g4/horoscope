@@ -42,21 +42,19 @@ void main() {
   group('既定値（D-09 / D-10）', () {
     test('アスペクト線はメジャーのみから始まる', () {
       final defaults = DisplaySettings.defaults();
+      expect(defaults.aspectFilter.enabledCategories, <AspectCategory>[
+        AspectCategory.major,
+      ]);
       expect(
-        defaults.aspectFilter.enabledCategories,
-        <AspectCategory>[AspectCategory.major],
+        defaults.aspectFilter.allowsCategory(AspectCategory.harmonic7),
+        isFalse,
       );
-      expect(defaults.aspectFilter.allowsCategory(AspectCategory.harmonic7),
-          isFalse);
     });
 
     test('円に出すのは主要天体とノードだけ', () {
       expect(
         DisplaySettings.defaults().pointFilter.enabledGroups,
-        <ChartPointGroup>{
-          ChartPointGroup.majorPlanets,
-          ChartPointGroup.nodes,
-        },
+        <ChartPointGroup>{ChartPointGroup.majorPlanets, ChartPointGroup.nodes},
       );
     });
 
@@ -107,10 +105,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(repository.saved, hasLength(1));
-      expect(
-        repository.saved.single.pointFilter,
-        PointDisplayFilter.all(),
-      );
+      expect(repository.saved.single.pointFilter, PointDisplayFilter.all());
     });
 
     test('アスペクトフィルタの変更が保存される', () async {
@@ -162,7 +157,10 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       // フィルタが保存できないことは操作を止める理由にならない。
-      expect(container.read(pointDisplayFilterProvider), PointDisplayFilter.all());
+      expect(
+        container.read(pointDisplayFilterProvider),
+        PointDisplayFilter.all(),
+      );
     });
   });
 

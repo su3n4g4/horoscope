@@ -67,14 +67,19 @@ String buildAiExportText({
   }
 
   block('出力について', <String>[
-    '出力日時: ${generatedAt.toIso8601String()}',
+    // **オフセット付きで書く**（spec の決まり）。人が読む形も併記する。
+    '出力日時: ${generatedAt.toUtc().toIso8601String()}'
+        '（${_zoned(generatedAt.toUtc(), natal.birthData.timeZoneId)}）',
     '計算エンジン: ${engineInfo.name} ${engineInfo.version}',
     // どのチャートを重ねているかを最初に書く。あとの見出しが読み分けられる。
     '対象: ${charts.map((chart) => labelOfChartType(chart.chartType)).join(' / ')}',
   ]);
 
   block('出生情報', _birthDataLines(natal));
-  block('計算設定', _settingsLines(settings));
+  block(
+    '計算設定',
+    _settingsLines(settings, dayChart: natal.partOfFortune?.isDayChart),
+  );
 
   for (final chart in charts) {
     final label = labelOfChartType(chart.chartType);
@@ -128,10 +133,16 @@ String buildAiExportText({
 List<String> _birthDataLines(HoroscopeChart natal) {
   final data = natal.birthData;
   final local = data.localWallClock;
-  final utc = natal.julianDay.toUtc();
+  // **実際に計算へ渡した UTC をそのまま出す。** ユリウス日（double）から
+  // 逆算すると往復の丸めで数マイクロ秒ずれる。
+  final utc = TimeZoneService.resolve(
+    zoneId: data.timeZoneId,
+    localWallClock: data.localWallClock,
+  ).utc;
 
   return <String>[
-    '名前: ${data.name}',
+    // 名前は未入力なら行ごと出さない。空の項目を並べない。
+    if (data.name.isNotEmpty) '名前: ${data.name}',
     // 壁時計時刻と UTC の両方を書く。片方だと受け取った側が
     // タイムゾーン変換をやり直して誤差を生む余地が残る。
     '生年月日時: ${local.year}年${local.month}月${local.day}日 '
@@ -144,13 +155,19 @@ List<String> _birthDataLines(HoroscopeChart natal) {
   ];
 }
 
-List<String> _settingsLines(CalculationSettings settings) {
+List<String> _settingsLines(
+  CalculationSettings settings, {
+  required bool? dayChart,
+}) {
   return <String>[
     'ハウスシステム: ${labelOfHouseSystem(settings.houseSystem)}',
     'ノード: ${labelOfLunarNodeType(settings.lunarNodeType)}',
     'リリス: ${labelOfLilithType(settings.lilithType)}',
+    // 判定に使った昼夜も書く。境界の扱いが流派で分かれるので、
+    // 式だけでは後から確かめられない。
     'パート・オブ・フォーチュン: '
-        '${labelOfPartOfFortuneFormula(settings.partOfFortuneFormula)}',
+        '${labelOfPartOfFortuneFormula(settings.partOfFortuneFormula)}'
+        '${dayChart == null ? '' : '（判定: ${dayChart ? '昼' : '夜'}）'}',
     '黄道: ${settings.zodiac.id == 'tropical' ? 'トロピカル' : 'サイデリアル'}',
     'プログレスの 1 年: '
         '${labelOfProgressionYearLength(settings.progressionYearLength)}',
@@ -221,7 +238,8 @@ String _pointLine(ChartPoint point, HoroscopeChart chart) {
   final house = point.house;
 
   return <String>[
-    labelOfChartPoint(point).padRight(2),
+    // 等幅でないので桁は揃わない。詰め物を入れると余分な空白になる。
+    labelOfChartPoint(point),
     '${labelOfZodiacSign(point.sign)} '
         '${Dms.fromDegrees(point.degreeInSign).toDegreeMinuteSecondString()}',
     if (house != null)

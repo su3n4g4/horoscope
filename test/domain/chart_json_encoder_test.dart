@@ -158,8 +158,33 @@ void main() {
       expect(metadata['calculationEngineVersion'], gateway.engineInfo.version);
       expect(metadata['appVersion'], appVersion);
       expect(metadata['schemaVersion'], aiExportSchemaVersion);
-      expect(metadata['generatedAt'], _generatedAt.toIso8601String());
+      // **オフセット付き**（spec の決まり）。ローカル時刻のままだと
+      // どの地域の時刻か読めず、ファイル名（UTC）とも食い違う。
+      expect(metadata['generatedAt'], _generatedAt.toUtc().toIso8601String());
+      expect(metadata['generatedAt'], endsWith('Z'));
     });
+  });
+
+  test('ローカル時刻を渡してもオフセット付きで出る', () {
+    // **ここが本題。** `DateTime.now()` はローカル時刻なので、
+    // そのまま書くと「2026-10-23T19:32:17」のようにオフセットの無い値になり、
+    // ファイル名（UTC）とも食い違って見える。
+    final local = DateTime(2026, 10, 23, 19, 32, 17);
+    expect(local.isUtc, isFalse);
+
+    final metadata =
+        ChartJsonEncoder(
+              charts: <HoroscopeChart>[natal],
+              crossChartAspects: const <Aspect>[],
+              settings: CalculationSettings.defaults(),
+              scope: AiExportScope.all(),
+              engineInfo: gateway.engineInfo,
+              generatedAt: local,
+            ).toMap()['metadata']
+            as Map<String, Object?>;
+
+    expect(metadata['generatedAt'], endsWith('Z'));
+    expect(metadata['generatedAt'], local.toUtc().toIso8601String());
   });
 
   group('settings', () {
@@ -249,7 +274,15 @@ void main() {
 
       expect(data['localDateTime'], birthData.localWallClock.toIso8601String());
       expect(data['timeZone'], birthData.timeZoneId);
-      expect(data['utcDateTime'], natal.julianDay.toUtc().toIso8601String());
+      // **実際に計算へ渡した UTC**。ユリウス日から逆算すると往復の丸めで
+      // 数マイクロ秒ずれる（`...T11:01:00.000010Z`）。
+      final resolved = TimeZoneService.resolve(
+        zoneId: birthData.timeZoneId,
+        localWallClock: birthData.localWallClock,
+      ).utc;
+      expect(data['utcDateTime'], resolved.toIso8601String());
+      expect(resolved.microsecond, 0);
+      expect(data['utcDateTime'], endsWith('Z'));
       // 計算の起点はそのまま出す（角度ではないので丸めない）。
       expect(data['julianDay'], natal.julianDay.value);
     });

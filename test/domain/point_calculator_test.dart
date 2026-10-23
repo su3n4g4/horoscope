@@ -26,14 +26,14 @@ import '../support/recorded_ephemeris_gateway.dart';
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
 BirthData buildReferenceBirthData() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);

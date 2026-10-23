@@ -14,10 +14,13 @@ void main() {
     });
 
     test('内部 ID は英語で固定されている', () {
-      expect(
-        DateStep.values.map((step) => step.id).toList(),
-        <String>['hour', 'day', 'week', 'month', 'year'],
-      );
+      expect(DateStep.values.map((step) => step.id).toList(), <String>[
+        'hour',
+        'day',
+        'week',
+        'month',
+        'year',
+      ]);
       expect(DateStep.fromId('week'), DateStep.week);
       expect(() => DateStep.fromId('decade'), throwsArgumentError);
     });
@@ -46,10 +49,7 @@ void main() {
 
     test('月をまたぐ', () {
       final endOfMonth = DateTime.utc(2026, 8, 31, 23);
-      expect(
-        DateStep.hour.advance(endOfMonth, 1),
-        DateTime.utc(2026, 9, 1),
-      );
+      expect(DateStep.hour.advance(endOfMonth, 1), DateTime.utc(2026, 9, 1));
     });
   });
 

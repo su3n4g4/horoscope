@@ -128,8 +128,10 @@ void main() {
     });
 
     test('カテゴリ単位で変えられる', () {
-      final changed = OrbProfile.natalDefaults()
-          .withCategoryOrb(AspectType.septile, 0.5);
+      final changed = OrbProfile.natalDefaults().withCategoryOrb(
+        AspectType.septile,
+        0.5,
+      );
 
       for (final type in AspectType.inCategory(AspectCategory.harmonic7)) {
         expect(changed.orbFor(type), 0.5, reason: type.id);

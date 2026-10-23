@@ -310,7 +310,10 @@ void main() {
       );
       final cusps = calculator.cuspsFrom(houses);
 
-      final separation = separationDegrees(cusps[9].longitude, houses.midheaven);
+      final separation = separationDegrees(
+        cusps[9].longitude,
+        houses.midheaven,
+      );
       expect(
         separation,
         greaterThan(1e-6),

@@ -17,16 +17,15 @@ BirthData buildBirthData({
   String id = 'self',
   String name = 'りょうこ',
   DateTime? localWallClock,
-}) =>
-    BirthData(
-      id: id,
-      name: name,
-      localWallClock: localWallClock ?? DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+}) => BirthData(
+  id: id,
+  name: name,
+  localWallClock: localWallClock ?? DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 void main() {
   late Directory directory;
@@ -122,7 +121,9 @@ void main() {
     });
 
     test('ディレクトリが無くても保存時に作られる', () async {
-      final nested = Directory('${directory.path}${Platform.pathSeparator}nested');
+      final nested = Directory(
+        '${directory.path}${Platform.pathSeparator}nested',
+      );
       final nestedRepository = FileBirthDataRepository(directory: nested);
 
       await nestedRepository.save(buildBirthData());
@@ -139,7 +140,8 @@ void main() {
       ).readAsString();
 
       final decoded = jsonDecode(raw) as Map<String, Object?>;
-      final entry = (decoded['entries']! as List).single as Map<String, Object?>;
+      final entry =
+          (decoded['entries']! as List).single as Map<String, Object?>;
 
       for (final key in <String>[...decoded.keys, ...entry.keys]) {
         expect(
@@ -186,65 +188,56 @@ void main() {
 
     test('JSON として壊れていれば StorageException', () async {
       await writeRaw('{ broken');
-      expect(
-        () => repository.loadAll(),
-        throwsA(isA<StorageException>()),
-      );
+      expect(() => repository.loadAll(), throwsA(isA<StorageException>()));
     });
 
     test('未知の版は読まない', () async {
-      await writeRaw(jsonEncode(<String, Object?>{
-        'schemaVersion': 999,
-        'entries': <Object?>[],
-      }));
-      expect(
-        () => repository.loadAll(),
-        throwsA(isA<StorageException>()),
+      await writeRaw(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': 999,
+          'entries': <Object?>[],
+        }),
       );
+      expect(() => repository.loadAll(), throwsA(isA<StorageException>()));
     });
 
     test('entries が欠けていれば StorageException', () async {
-      await writeRaw(jsonEncode(<String, Object?>{
-        'schemaVersion': birthDataSchemaVersion,
-      }));
-      expect(
-        () => repository.loadAll(),
-        throwsA(isA<StorageException>()),
+      await writeRaw(
+        jsonEncode(<String, Object?>{'schemaVersion': birthDataSchemaVersion}),
       );
+      expect(() => repository.loadAll(), throwsA(isA<StorageException>()));
     });
 
     test('項目が欠けた出生情報は StorageException', () async {
-      await writeRaw(jsonEncode(<String, Object?>{
-        'schemaVersion': birthDataSchemaVersion,
-        'entries': <Object?>[
-          <String, Object?>{'id': 'self'},
-        ],
-      }));
-      expect(
-        () => repository.loadAll(),
-        throwsA(isA<StorageException>()),
+      await writeRaw(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': birthDataSchemaVersion,
+          'entries': <Object?>[
+            <String, Object?>{'id': 'self'},
+          ],
+        }),
       );
+      expect(() => repository.loadAll(), throwsA(isA<StorageException>()));
     });
 
     test('UTC として保存された時刻は拒否される', () async {
-      await writeRaw(jsonEncode(<String, Object?>{
-        'schemaVersion': birthDataSchemaVersion,
-        'entries': <Object?>[
-          <String, Object?>{
-            'id': 'self',
-            'name': '',
-            'localDateTime': '1994-02-04T11:01:00Z',
-            'timeZone': 'Asia/Tokyo',
-            'placeName': '',
-            'latitude': 38.25,
-            'longitude': 140.88333333333333,
-          },
-        ],
-      }));
-      expect(
-        () => repository.loadAll(),
-        throwsA(isA<StorageException>()),
+      await writeRaw(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': birthDataSchemaVersion,
+          'entries': <Object?>[
+            <String, Object?>{
+              'id': 'self',
+              'name': '',
+              'localDateTime': '1994-02-04T11:01:00Z',
+              'timeZone': 'Asia/Tokyo',
+              'placeName': '',
+              'latitude': 38.25,
+              'longitude': 140.88333333333333,
+            },
+          ],
+        }),
       );
+      expect(() => repository.loadAll(), throwsA(isA<StorageException>()));
     });
   });
 

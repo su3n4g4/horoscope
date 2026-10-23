@@ -11,14 +11,14 @@ import 'package:horoscope/domain/model/birth_data.dart';
 
 /// 基準チャートと同じ出生情報。fixture・外部照合と揃えてある。
 BirthData buildReference() => BirthData(
-      id: 'self',
-      name: 'りょうこ',
-      localWallClock: DateTime(1994, 2, 4, 20, 1),
-      timeZoneId: 'Asia/Tokyo',
-      placeName: 'Sendai (Miyagi)',
-      latitude: 38.25,
-      longitude: 140.88333333333333,
-    );
+  id: 'self',
+  name: 'りょうこ',
+  localWallClock: DateTime(1994, 2, 4, 20, 1),
+  timeZoneId: 'Asia/Tokyo',
+  placeName: 'Sendai (Miyagi)',
+  latitude: 38.25,
+  longitude: 140.88333333333333,
+);
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -86,7 +86,10 @@ void main() {
 
     test('経度は -180〜180、境界は許容する', () {
       // 180° は日付変更線上の有効な経度なので弾かない。
-      expect(() => buildReference().copyWith(longitude: 180.0), returnsNormally);
+      expect(
+        () => buildReference().copyWith(longitude: 180.0),
+        returnsNormally,
+      );
       expect(
         () => buildReference().copyWith(longitude: -180.0),
         returnsNormally,

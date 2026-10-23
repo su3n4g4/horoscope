@@ -28,16 +28,17 @@ const AspectCalculator calculator = AspectCalculator();
 const CrossChartAspectCalculator crossCalculator = CrossChartAspectCalculator();
 
 /// すべての種別に同じオーブを使う。境界の検査を単純にするため。
-OrbLookup fixedOrb(double degrees) => (_) => degrees;
+OrbLookup fixedOrb(double degrees) =>
+    (_) => degrees;
 
 PlanetPosition planet(EphemerisBody body, double longitude) => PlanetPosition(
-      body: body,
-      longitude: longitude,
-      latitude: 0.0,
-      distanceAu: 1.0,
-      longitudeSpeedPerDay: 1.0,
-      house: 1,
-    );
+  body: body,
+  longitude: longitude,
+  latitude: 0.0,
+  distanceAu: 1.0,
+  longitudeSpeedPerDay: 1.0,
+  house: 1,
+);
 
 HoroscopeChart buildChart({
   ChartType chartType = ChartType.natal,
@@ -230,10 +231,10 @@ void main() {
       );
 
       expect(aspects, hasLength(2));
-      expect(
-        aspects.map((aspect) => aspect.type).toSet(),
-        {AspectType.trine, AspectType.trinovile},
-      );
+      expect(aspects.map((aspect) => aspect.type).toSet(), {
+        AspectType.trine,
+        AspectType.trinovile,
+      });
     });
 
     test('広いオーブでは複数の種別が同時に成立しうる', () {
@@ -262,10 +263,7 @@ void main() {
         longitude: 10.0,
       );
       final chart = buildChart(
-        angles: <AnglePosition>[
-          ascendant,
-          AnglePosition.oppositeOf(ascendant),
-        ],
+        angles: <AnglePosition>[ascendant, AnglePosition.oppositeOf(ascendant)],
       );
       final aspects = calculator.calculate(
         chart: chart,
@@ -399,21 +397,21 @@ void main() {
 
   group('クロスチャート', () {
     HoroscopeChart buildNatal() => buildChart(
-          chartType: ChartType.natal,
-          planets: <PlanetPosition>[
-            planet(EphemerisBody.sun, 0.0),
-            planet(EphemerisBody.moon, 90.0),
-          ],
-        );
+      chartType: ChartType.natal,
+      planets: <PlanetPosition>[
+        planet(EphemerisBody.sun, 0.0),
+        planet(EphemerisBody.moon, 90.0),
+      ],
+    );
 
     HoroscopeChart buildTransit() => buildChart(
-          chartType: ChartType.transit,
-          planets: <PlanetPosition>[
-            planet(EphemerisBody.saturn, 90.0),
-            planet(EphemerisBody.mars, 180.0),
-          ],
-          targetDateTime: DateTime.utc(2026, 9, 6, 12),
-        );
+      chartType: ChartType.transit,
+      planets: <PlanetPosition>[
+        planet(EphemerisBody.saturn, 90.0),
+        planet(EphemerisBody.mars, 180.0),
+      ],
+      targetDateTime: DateTime.utc(2026, 9, 6, 12),
+    );
 
     test('内側と外側の全組み合わせを見る', () {
       final aspects = crossCalculator.calculate(
@@ -517,24 +515,19 @@ void main() {
     });
 
     test('成立しなければ空', () {
-      expect(
-        matchingTypes(7.3, fixedOrb(0.1), AspectType.values),
-        isEmpty,
-      );
+      expect(matchingTypes(7.3, fixedOrb(0.1), AspectType.values), isEmpty);
     });
 
     test('分離角 0 はコンジャンクションのみ', () {
-      expect(
-        matchingTypes(0.0, fixedOrb(1.0), AspectType.values).toSet(),
-        {AspectType.conjunction},
-      );
+      expect(matchingTypes(0.0, fixedOrb(1.0), AspectType.values).toSet(), {
+        AspectType.conjunction,
+      });
     });
 
     test('分離角 180 はオポジションのみ', () {
-      expect(
-        matchingTypes(180.0, fixedOrb(1.0), AspectType.values).toSet(),
-        {AspectType.opposition},
-      );
+      expect(matchingTypes(180.0, fixedOrb(1.0), AspectType.values).toSet(), {
+        AspectType.opposition,
+      });
     });
   });
 
