@@ -7,7 +7,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chart_providers.dart';
@@ -18,6 +17,7 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
+import '../export/export_actions.dart';
 import 'ai_export_scope_sheet.dart';
 import 'aspect_list_sheet.dart';
 import 'display_filter_sheet.dart';
@@ -280,11 +280,7 @@ class _ChartActions extends ConsumerWidget {
               icon: const Icon(Icons.show_chart),
               label: const Text('アスペクト'),
             ),
-            TextButton.icon(
-              onPressed: canCopy ? () => _copyToClipboard(context, ref) : null,
-              icon: const Icon(Icons.copy_outlined),
-              label: const Text('AIへコピー'),
-            ),
+            AiExportMenuButton(enabled: canCopy),
             // 範囲はコピーとは別の導線にする。1 タップでコピーできる
             // ことを崩さず、絞りたいときだけ開く。
             IconButton(
@@ -294,27 +290,6 @@ class _ChartActions extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// クリップボードへ入れて、入ったことだけ伝える。
-  ///
-  /// **中身は出さない。** 解釈もしないし、要約もしない（CLAUDE.md）。
-  /// 貼り先は利用者が選ぶ。
-  Future<void> _copyToClipboard(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    // 押された時点で組み立てる（`metadata.generatedAt` がコピー時刻になる）。
-    final json = ref.read(aiExportJsonBuilderProvider)();
-    if (json == null) return;
-
-    await Clipboard.setData(ClipboardData(text: json));
-    if (!context.mounted) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('JSON をコピーしました（${json.length} 文字）'),
-        duration: const Duration(seconds: 2),
       ),
     );
   }

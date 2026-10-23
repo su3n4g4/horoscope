@@ -223,6 +223,15 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 
 人間が読め、そのまま AI へ貼れる形式。日本語表示名を使う。
 
+実装は `lib/presentation/export/chart_text_builder.dart`。
+**presentation 層に置いてある。** 日本語の表示名は `astrology_labels.dart` に
+しか置かない決まり（CLAUDE.md）なので、日本語を組み立てる処理は
+ドメインへ置けない。英語キーだけの JSON（`ChartJsonEncoder`）は domain 層。
+
+**アスペクトは両端が出力に入っているものだけ出す**（JSON と同じ規則。
+判定は `AiExportScope.allowsAspect` の 1 か所）。片端だけだと
+「位置が出力に無い点とのアスペクト」が並び、相手の度数が分からない。
+
 ### 含める項目
 
 - チャート種別

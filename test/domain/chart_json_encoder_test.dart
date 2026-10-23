@@ -311,6 +311,46 @@ void main() {
       expect(partOfFortune['isDayChart'], natal.partOfFortune!.isDayChart);
     });
 
+    test('範囲外の天体を参照するアスペクトは出さない', () {
+      // 片端だけ入っていると「位置が出力に無い点とのアスペクト」が並び、
+      // 受け取った側が相手の度数を知れない（D-23 と同じ理由）。
+      final narrowed = AiExportScope(
+        points: PointDisplayFilter.defaults(),
+        aspects: const AspectFilter(includeSensitivePointPairs: true),
+      );
+      final chart =
+          (mapOf(<HoroscopeChart>[natal], scope: narrowed)['charts']
+                      as List<Object?>)
+                  .first
+              as Map<String, Object?>;
+
+      final included = <String>{
+        for (final entry in chart['planets'] as List<Object?>)
+          (entry as Map)['id'] as String,
+        for (final entry in chart['angles'] as List<Object?>)
+          (entry as Map)['id'] as String,
+        for (final entry in chart['nodes'] as List<Object?>)
+          (entry as Map)['id'] as String,
+      };
+
+      final aspects = chart['aspects'] as List<Object?>;
+      expect(aspects, isNotEmpty);
+      for (final entry in aspects) {
+        final aspect = entry as Map<String, Object?>;
+        expect(included, contains((aspect['from'] as Map)['pointId']));
+        expect(included, contains((aspect['to'] as Map)['pointId']));
+      }
+      // 全件なら Chiron を含むアスペクトが出る（絞ったから消えたと分かる）。
+      final all =
+          (mapOf(<HoroscopeChart>[natal])['charts'] as List<Object?>).first
+              as Map<String, Object?>;
+      final mentionsChiron = (all['aspects'] as List<Object?>).any((entry) {
+        final aspect = entry as Map<String, Object?>;
+        return (aspect['from'] as Map)['pointId'] == 'chiron' ||
+            (aspect['to'] as Map)['pointId'] == 'chiron';
+      });
+      expect(mentionsChiron, isTrue);
+    });
     test('出力範囲から外した点は null / 空になる', () {
       final narrowed = AiExportScope(
         points: PointDisplayFilter.defaults(),

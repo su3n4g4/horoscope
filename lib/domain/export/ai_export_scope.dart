@@ -10,6 +10,8 @@
 /// 絞りたい場合に外す方向で操作する。
 library;
 
+import '../model/aspect.dart';
+import '../model/horoscope_chart.dart';
 import '../settings/aspect_filter.dart';
 import '../settings/point_display_filter.dart';
 
@@ -28,6 +30,24 @@ class AiExportScope {
 
   /// 出力に含めるアスペクト。
   final AspectFilter aspects;
+
+  /// [chart] のうち出力に入る感受点の内部 ID。
+  Set<String> includedPointIds(HoroscopeChart chart) => <String>{
+    for (final point in chart.points)
+      if (points.allows(point)) point.id,
+  };
+
+  /// このアスペクトを出力に入れるか。
+  ///
+  /// 種別のフィルタを通すだけでなく、**両端が出力に入っている**ことも要る。
+  /// 片端だけ入っていると「位置が出力に無い点とのアスペクト」が並び、
+  /// 受け取った側が相手の度数を知れない（`D-23` と同じ理由）。
+  ///
+  /// [pointIds] はクロスチャートでは両チャートぶんを渡す。
+  bool allowsAspect(Aspect aspect, Set<String> pointIds) =>
+      aspects.allows(aspect) &&
+      pointIds.contains(aspect.from.pointId) &&
+      pointIds.contains(aspect.to.pointId);
 
   AiExportScope copyWith({PointDisplayFilter? points, AspectFilter? aspects}) =>
       AiExportScope(

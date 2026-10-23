@@ -10,8 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/settings/display_settings.dart';
+import '../domain/storage/ai_export_repository.dart';
 import '../domain/storage/birth_data_repository.dart';
 import '../domain/storage/display_settings_repository.dart';
+import '../infrastructure/storage/file_ai_export_repository.dart';
 import '../infrastructure/storage/file_birth_data_repository.dart';
 import '../infrastructure/storage/file_display_settings_repository.dart';
 import 'chart_providers.dart';
@@ -81,4 +83,22 @@ final persistDisplaySettingsProvider = Provider<void>((ref) {
 
   ref.listen(pointDisplayFilterProvider, (_, _) => persist());
   ref.listen(aspectFilterProvider, (_, _) => persist());
+});
+
+/// AI 出力の保存先。
+///
+/// 他の保存物と同じディレクトリの下に `ai_exports/` を作る。
+final aiExportRepositoryProvider = FutureProvider<AiExportRepository>((
+  ref,
+) async {
+  final directory = await ref.watch(storageDirectoryProvider.future);
+  return FileAiExportRepository(directory: directory);
+});
+
+/// 保存済みの AI 出力の一覧（新しい順）。
+///
+/// 保存のたびに `ref.invalidate` して作り直す。
+final savedAiExportsProvider = FutureProvider<List<SavedAiExport>>((ref) async {
+  final repository = await ref.watch(aiExportRepositoryProvider.future);
+  return repository.list();
 });

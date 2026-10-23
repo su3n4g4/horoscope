@@ -85,7 +85,9 @@ class ChartJsonEncoder {
       'charts': <Object?>[for (final chart in charts) _chart(chart)],
       'crossChartAspects': <Object?>[
         for (final aspect in crossChartAspects)
-          if (scope.aspects.allows(aspect)) _aspect(aspect),
+          // 両端が出力に入っているものだけ。
+          if (scope.allowsAspect(aspect, _allIncludedPointIds()))
+            _aspect(aspect),
       ],
     };
   }
@@ -138,6 +140,13 @@ class ChartJsonEncoder {
     'progressionYearLength': settings.progressionYearLength.id,
   };
 
+  /// 出力に入るすべてのチャートの感受点 ID。
+  ///
+  /// クロスチャートは両端が別のチャートにいるので、まとめて見る。
+  Set<String> _allIncludedPointIds() => <String>{
+    for (final chart in charts) ...scope.includedPointIds(chart),
+  };
+
   // ------------------------------------------------------------------
   // chart
   // ------------------------------------------------------------------
@@ -163,7 +172,8 @@ class ChartJsonEncoder {
       'houses': <Object?>[for (final cusp in chart.cusps) _cusp(cusp)],
       'aspects': <Object?>[
         for (final aspect in chart.aspects)
-          if (scope.aspects.allows(aspect)) _aspect(aspect),
+          if (scope.allowsAspect(aspect, scope.includedPointIds(chart)))
+            _aspect(aspect),
       ],
     };
   }

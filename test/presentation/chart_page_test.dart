@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/export_providers.dart';
+import 'package:horoscope/application/storage_providers.dart';
 import 'package:horoscope/application/ephemeris_providers.dart';
 import 'package:horoscope/application/overlay_providers.dart';
 import 'package:horoscope/application/progression_providers.dart';
@@ -27,6 +28,7 @@ import 'package:horoscope/domain/model/aspect_category.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/settings/aspect_filter.dart';
+import 'package:horoscope/domain/storage/ai_export_repository.dart';
 import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
@@ -81,6 +83,55 @@ BirthData buildAmbiguousBirthData() => BirthData(
 /// 2026-10-14T00:30Z は JST では同日 09:30。
 final DateTime fixedNow = DateTime.utc(2026, 10, 14, 0, 30);
 
+/// 保存の配線だけを見るための偽リポジトリ。
+///
+/// **実ファイルは書かない。** ウィジェットテストの擬似時間では
+/// `dart:io` の完了が進まないため、ここで IO を走らせると検証できない。
+/// 実ファイルの挙動は `test/infrastructure/file_ai_export_repository_test.dart`。
+class RecordingAiExportRepository implements AiExportRepository {
+  final List<(String, AiExportFormat)> saved = <(String, AiExportFormat)>[];
+  final Map<String, String> _contents = <String, String>{};
+
+  @override
+  Future<SavedAiExport> save({
+    required String contents,
+    required AiExportFormat format,
+    required DateTime at,
+  }) async {
+    saved.add((contents, format));
+    final fileName = 'horoscope-${saved.length}.${format.extension}';
+    _contents[fileName] = contents;
+    return SavedAiExport(
+      path: 'memory/$fileName',
+      fileName: fileName,
+      format: format,
+      savedAt: at.toUtc(),
+      sizeInBytes: contents.length,
+    );
+  }
+
+  @override
+  Future<List<SavedAiExport>> list() async => <SavedAiExport>[
+    for (var index = saved.length; index >= 1; index--)
+      SavedAiExport(
+        path: 'memory/horoscope-$index.${saved[index - 1].$2.extension}',
+        fileName: 'horoscope-$index.${saved[index - 1].$2.extension}',
+        format: saved[index - 1].$2,
+        savedAt: DateTime.utc(2026, 10, 23),
+        sizeInBytes: saved[index - 1].$1.length,
+      ),
+  ];
+
+  @override
+  Future<String> read(SavedAiExport export) async =>
+      _contents[export.fileName] ?? (throw StateError('無い'));
+
+  @override
+  Future<void> delete(SavedAiExport export) async {
+    _contents.remove(export.fileName);
+  }
+}
+
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
 
@@ -90,11 +141,17 @@ void main() {
   Future<ProviderContainer> pumpChartPage(
     WidgetTester tester, {
     BirthData? birthData,
+    AiExportRepository? exportRepository,
   }) async {
     final container = ProviderContainer(
       overrides: <Override>[
         ephemerisGatewayProvider.overrideWithValue(buildGateway()),
         clockProvider.overrideWithValue(() => fixedNow),
+        // 保存のテストでは IO を走らせない（擬似時間では完了しない）。
+        if (exportRepository != null)
+          aiExportRepositoryProvider.overrideWith(
+            (ref) async => exportRepository,
+          ),
       ],
     );
     addTearDown(container.dispose);
@@ -843,19 +900,28 @@ void main() {
       return copied;
     }
 
+    /// 出力メニューを開いて項目を選ぶ。
+    ///
+    /// 形式が 2 つ・操作が 2 つになったのでメニューになっている。
+    Future<void> chooseExport(WidgetTester tester, String item) async {
+      await tester.tap(find.text('AIへ出力'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('出生情報が未設定ならコピーの導線を出さない', (tester) async {
       // 円が無い状態では操作列ごと出ない。空の JSON を渡せる導線を
       // 残しておかない。
       await pumpChartPage(tester);
-      expect(find.text('AIへコピー'), findsNothing);
+      expect(find.text('AIへ出力'), findsNothing);
     });
 
     testWidgets('押すと JSON がクリップボードへ入る', (tester) async {
       final copied = interceptClipboard(tester);
       await pumpChartPage(tester, birthData: buildBirthData());
 
-      await tester.tap(find.text('AIへコピー'));
-      await tester.pumpAndSettle();
+      await chooseExport(tester, 'JSON をコピー');
 
       expect(copied, hasLength(1));
       final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
@@ -871,14 +937,60 @@ void main() {
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('AIへコピー'));
-      await tester.pumpAndSettle();
+      await chooseExport(tester, 'JSON をコピー');
 
       final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
       expect(decoded['charts'], hasLength(2));
       expect(decoded['crossChartAspects'], isNotEmpty);
     });
 
+    testWidgets('日本語テキストもコピーできる', (tester) async {
+      final copied = interceptClipboard(tester);
+      await pumpChartPage(tester, birthData: buildBirthData());
+
+      await chooseExport(tester, '日本語テキストをコピー');
+
+      expect(copied, hasLength(1));
+      // JSON ではなく人が読める形。
+      expect(copied.single, contains('【出生情報】'));
+      expect(copied.single, contains('【ネイタル・天体と感受点】'));
+      expect(find.textContaining('日本語テキストをコピーしました'), findsOneWidget);
+    });
+
+    testWidgets('端末に保存できる', (tester) async {
+      final repository = RecordingAiExportRepository();
+      final container = await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+        exportRepository: repository,
+      );
+
+      await chooseExport(tester, 'JSON を端末に保存');
+
+      expect(repository.saved, hasLength(1));
+      final (contents, format) = repository.saved.single;
+      expect(format, AiExportFormat.json);
+      expect(jsonDecode(contents), isA<Map<String, dynamic>>());
+      // 保存できたことを伝える（黙らせない）。
+      expect(find.textContaining('保存しました'), findsOneWidget);
+      // 一覧も作り直される。
+      expect(await container.read(savedAiExportsProvider.future), hasLength(1));
+    });
+
+    testWidgets('テキストも端末に保存できる', (tester) async {
+      final repository = RecordingAiExportRepository();
+      await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+        exportRepository: repository,
+      );
+
+      await chooseExport(tester, '日本語テキストを端末に保存');
+
+      final (contents, format) = repository.saved.single;
+      expect(format, AiExportFormat.text);
+      expect(contents, contains('【出生情報】'));
+    });
     testWidgets('円から外した天体も出力に入る', (tester) async {
       final copied = interceptClipboard(tester);
       final container = await pumpChartPage(
@@ -891,8 +1003,7 @@ void main() {
           const PointDisplayFilter(enabledGroups: <ChartPointGroup>{});
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('AIへコピー'));
-      await tester.pumpAndSettle();
+      await chooseExport(tester, 'JSON をコピー');
 
       final decoded = jsonDecode(copied.single) as Map<String, dynamic>;
       final chart = (decoded['charts'] as List<dynamic>).single as Map;
