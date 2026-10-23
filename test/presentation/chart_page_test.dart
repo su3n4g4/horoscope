@@ -29,6 +29,7 @@ import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/settings/aspect_filter.dart';
 import 'package:horoscope/domain/storage/ai_export_repository.dart';
+import 'package:horoscope/domain/storage/public_export_saver.dart';
 import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
@@ -82,6 +83,31 @@ BirthData buildAmbiguousBirthData() => BirthData(
 ///
 /// 2026-10-14T00:30Z は JST では同日 09:30。
 final DateTime fixedNow = DateTime.utc(2026, 10, 14, 0, 30);
+
+/// ダウンロードへの保存の偽物。
+///
+/// [supported] を false にすると「この端末では保存できない」を再現する。
+class RecordingPublicExportSaver implements PublicExportSaver {
+  RecordingPublicExportSaver({this.supported = true});
+
+  final bool supported;
+  final List<(String, AiExportFormat)> saved = <(String, AiExportFormat)>[];
+
+  @override
+  Future<SavedPublicExport?> save({
+    required String contents,
+    required AiExportFormat format,
+    required DateTime at,
+  }) async {
+    if (!supported) return null;
+    saved.add((contents, format));
+    return SavedPublicExport(
+      fileName: 'horoscope-ダウンロード.${format.extension}',
+      location: 'content://media/external/downloads/1',
+      sizeInBytes: contents.length,
+    );
+  }
+}
 
 /// 保存の配線だけを見るための偽リポジトリ。
 ///
@@ -142,6 +168,7 @@ void main() {
     WidgetTester tester, {
     BirthData? birthData,
     AiExportRepository? exportRepository,
+    PublicExportSaver? publicSaver,
   }) async {
     final container = ProviderContainer(
       overrides: <Override>[
@@ -152,6 +179,8 @@ void main() {
           aiExportRepositoryProvider.overrideWith(
             (ref) async => exportRepository,
           ),
+        if (publicSaver != null)
+          publicExportSaverProvider.overrideWithValue(publicSaver),
       ],
     );
     addTearDown(container.dispose);
@@ -957,39 +986,57 @@ void main() {
       expect(find.textContaining('日本語テキストをコピーしました'), findsOneWidget);
     });
 
-    testWidgets('端末に保存できる', (tester) async {
-      final repository = RecordingAiExportRepository();
-      final container = await pumpChartPage(
+    testWidgets('ダウンロードへ保存する', (tester) async {
+      final saver = RecordingPublicExportSaver();
+      await pumpChartPage(
         tester,
         birthData: buildBirthData(),
-        exportRepository: repository,
+        publicSaver: saver,
       );
 
       await chooseExport(tester, 'JSON を端末に保存');
 
-      expect(repository.saved, hasLength(1));
-      final (contents, format) = repository.saved.single;
+      // **まずダウンロードへ書く。** アプリ内だとファイル管理アプリから
+      // 見えず、取り出すのに adb が要る。
+      expect(saver.saved, hasLength(1));
+      final (contents, format) = saver.saved.single;
       expect(format, AiExportFormat.json);
       expect(jsonDecode(contents), isA<Map<String, dynamic>>());
-      // 保存できたことを伝える（黙らせない）。
-      expect(find.textContaining('保存しました'), findsOneWidget);
-      // 一覧も作り直される。
-      expect(await container.read(savedAiExportsProvider.future), hasLength(1));
+      expect(find.textContaining('ダウンロードに保存しました'), findsOneWidget);
     });
 
-    testWidgets('テキストも端末に保存できる', (tester) async {
+    testWidgets('テキストもダウンロードへ保存する', (tester) async {
+      final saver = RecordingPublicExportSaver();
+      await pumpChartPage(
+        tester,
+        birthData: buildBirthData(),
+        publicSaver: saver,
+      );
+
+      await chooseExport(tester, '日本語テキストを端末に保存');
+
+      final (contents, format) = saver.saved.single;
+      expect(format, AiExportFormat.text);
+      expect(contents, contains('【出生情報】'));
+    });
+
+    testWidgets('ダウンロードへ保存できない端末ではアプリ内へ落とす', (tester) async {
+      final saver = RecordingPublicExportSaver(supported: false);
       final repository = RecordingAiExportRepository();
       await pumpChartPage(
         tester,
         birthData: buildBirthData(),
         exportRepository: repository,
+        publicSaver: saver,
       );
 
-      await chooseExport(tester, '日本語テキストを端末に保存');
+      await chooseExport(tester, 'JSON を端末に保存');
 
-      final (contents, format) = repository.saved.single;
-      expect(format, AiExportFormat.text);
-      expect(contents, contains('【出生情報】'));
+      // 保存そのものを諦めない。どこへ保存したかも伝える。
+      expect(saver.saved, isEmpty);
+      expect(repository.saved, hasLength(1));
+      expect(find.textContaining('アプリ内に保存しました'), findsOneWidget);
+      expect(find.textContaining('ダウンロードへ保存できません'), findsOneWidget);
     });
     testWidgets('円から外した天体も出力に入る', (tester) async {
       final copied = interceptClipboard(tester);

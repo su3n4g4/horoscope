@@ -92,10 +92,18 @@ Future<void> copyAiExport(
   );
 }
 
-/// 端末内のファイルへ保存する。
+/// 端末へ保存する。
 ///
-/// **送信も同期もしない**（CLAUDE.md の前提）。保存できなかったときは
-/// 黙らせない。コピーと違って「できたつもり」で後から読めないのが一番困る。
+/// **まずダウンロードへ書く。** アプリのデータディレクトリへ書くと
+/// ファイル管理アプリから見えず、取り出すのに `adb` が要る。
+/// 対応していない環境（API 28 以下・Android 以外）だけアプリ内へ落とす。
+///
+/// **送信も同期もしない**（CLAUDE.md の前提）。ただしダウンロードは
+/// アプリの外なので、**他のアプリからも読める**。出力には氏名・出生日時・
+/// 出生地が入る。
+///
+/// 保存できなかったときは黙らせない。コピーと違って「できたつもり」で
+/// 後から読めないのが一番困る。
 Future<void> saveAiExport(
   BuildContext context,
   WidgetRef ref,
@@ -105,20 +113,41 @@ Future<void> saveAiExport(
   final contents = buildAiExport(ref, kind);
   if (contents == null) return;
 
+  final at = ref.read(exportClockProvider)();
+
   try {
+    final public = await ref
+        .read(publicExportSaverProvider)
+        .save(contents: contents, format: kind.format, at: at);
+
+    if (public != null) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('ダウンロードに保存しました: ${public.fileName}'),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      return;
+    }
+
+    // ここへ来るのは共有領域へ書けない環境。アプリ内へ残す。
     final repository = await ref.read(aiExportRepositoryProvider.future);
     final saved = await repository.save(
       contents: contents,
       format: kind.format,
-      at: ref.read(exportClockProvider)(),
+      at: at,
     );
     ref.invalidate(savedAiExportsProvider);
     if (!context.mounted) return;
 
     messenger.showSnackBar(
       SnackBar(
-        content: Text('保存しました: ${saved.fileName}'),
-        duration: const Duration(seconds: 3),
+        content: Text(
+          'アプリ内に保存しました: ${saved.fileName}\n'
+          'この端末ではダウンロードへ保存できません',
+        ),
+        duration: const Duration(seconds: 5),
       ),
     );
   } on Object catch (error) {

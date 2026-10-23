@@ -13,8 +13,10 @@ import '../domain/settings/display_settings.dart';
 import '../domain/storage/ai_export_repository.dart';
 import '../domain/storage/birth_data_repository.dart';
 import '../domain/storage/display_settings_repository.dart';
+import '../domain/storage/public_export_saver.dart';
 import '../infrastructure/storage/file_ai_export_repository.dart';
 import '../infrastructure/storage/file_birth_data_repository.dart';
+import '../infrastructure/storage/downloads_export_saver.dart';
 import '../infrastructure/storage/file_display_settings_repository.dart';
 import 'chart_providers.dart';
 
@@ -102,3 +104,12 @@ final savedAiExportsProvider = FutureProvider<List<SavedAiExport>>((ref) async {
   final repository = await ref.watch(aiExportRepositoryProvider.future);
   return repository.list();
 });
+
+/// 共有領域（Android ではダウンロード）への保存。
+///
+/// ファイル管理アプリから見える場所へ置くための口。
+/// 対応していない環境では `save` が null を返すので、
+/// 呼び出し側がアプリ内保存（[aiExportRepositoryProvider]）へ切り替える。
+final publicExportSaverProvider = Provider<PublicExportSaver>(
+  (ref) => const DownloadsExportSaver(),
+);
