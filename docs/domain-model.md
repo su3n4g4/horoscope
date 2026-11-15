@@ -28,22 +28,106 @@ Phase 1 以降の実装はこのファイルを設計の起点にする。
   これらはエンジンに問い合わせず、ドメイン側で導出する。
 - `EphemerisBody` に ASC・MC も無い（`EphemerisHouses` が返す）。
 
+```mermaid
+flowchart LR
+    setting["設定<br/>LunarNodeType.trueNode"]
+    body["EphemerisBody.trueNode<br/>（meanNode と並列に存在する）"]
+    gw[["EphemerisGateway"]]
+    pos["EphemerisPosition"]
+    north["LunarNodePosition<br/>nodeType: trueNode<br/>direction: north"]
+    south["LunarNodePosition<br/>nodeType: trueNode<br/>direction: south"]
+
+    setting -- "問い合わせ先を選ぶ" --> body --> gw --> pos --> north
+    setting -- "使った方式を記録する" --> north
+    north -- "+180° で導出<br/>（エンジンに問い合わせない）" --> south
+
+    classDef engineSide fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef chartSide fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    class body,gw,pos engineSide
+    class north,south chartSide
 ```
-設定（LunarNodeType.trueNode）
-  │
-  ├─ EphemerisBody.trueNode ──→ EphemerisGateway ──→ EphemerisPosition
-  │                                                      │
-  └──────────────────────────────────────────────────────┤
-                                                         ▼
-                                      LunarNodePosition(type: trueNode, ...)
-                                      + South Node（+180° で導出）
-```
+
+黄色がエンジンへの問い合わせ側（`EphemerisBody`）、青がチャート上の感受点側（`ChartPoint`）。
 
 ---
 
 ## 2. モデル一覧
 
 層はすべて `lib/domain/`。`package:flutter` と `package:sweph` を import しない。
+
+### 2.0 全体図
+
+`HoroscopeChart` が 1 枚のチャートの計算結果をすべて持つ。
+アスペクトは感受点そのものではなく `ChartPointRef`（チャート種別 + 感受点 ID）で両端を指す。
+
+```mermaid
+classDiagram
+    direction LR
+
+    class HoroscopeChart {
+        +ChartType chartType
+        +BirthData birthData
+        +JulianDay julianDay
+        +DateTime? targetDateTime
+        +DateTime? progressedDateTime
+        +ChartType houseReference
+        +HouseSystem houseSystem
+        +Zodiac zodiac
+        +points() Iterable~ChartPoint~
+    }
+    class BirthData {
+        +String id
+        +String name
+        +DateTime localWallClock
+        +String timeZoneId
+        +String placeName
+        +double latitude
+        +double longitude
+    }
+    class HouseCusp {
+        +int house
+        +double longitude
+    }
+    class ChartPoint {
+        <<sealed>>
+    }
+    class Aspect {
+        +ChartPointRef from
+        +ChartPointRef to
+        +AspectType type
+        +double actualSeparation
+        +orb() double
+        +isCrossChart() bool
+    }
+    class ChartPointRef {
+        +ChartType chartType
+        +String pointId
+    }
+    class AspectType {
+        <<enum>>
+    }
+    class AspectCategory {
+        <<enum>>
+        major
+        minor
+        harmonic5
+        harmonic7
+        harmonic9
+    }
+
+    HoroscopeChart --> BirthData
+    HoroscopeChart *-- "12" HouseCusp : cusps
+    HoroscopeChart *-- "*" ChartPoint : planets / angles / nodes …
+    HoroscopeChart *-- "*" Aspect : aspects（同一チャート内）
+    HoroscopeChart *-- "*" Aspect : crossChartAspects（チャート間）
+    Aspect --> "2" ChartPointRef : from / to
+    ChartPointRef ..> ChartPoint : chartType + pointId で指す
+    Aspect --> AspectType
+    AspectType --> AspectCategory
+```
+
+`houseReference` は在室ハウスをどのチャートのカスプで判定したか。
+トランジットと progressed はネイタルのハウスで読む（`D-22`・`D-24`）ので `natal` になる。
 
 ### 2.1 出生情報とチャート
 
@@ -85,11 +169,62 @@ sealed class で分岐させる。共通で持つもの:
 共通フィールドの重複を避けるため、`ChartPoint` の下に 2 段の中間クラスを置く。
 どちらも `sealed` で、種類はこのライブラリ内に閉じている。
 
+```mermaid
+classDiagram
+    direction TB
+
+    class ChartPoint {
+        <<sealed>>
+        +double longitude
+        +int? house
+        +sign() ZodiacSign
+        +degreeInSign() double
+        +id() String
+    }
+    class MovingChartPoint {
+        <<sealed>>
+        +double longitudeSpeedPerDay
+        +isRetrograde() bool
+    }
+    class BodyPosition {
+        <<sealed>>
+        +double latitude
+        +double distanceAu
+    }
+    class PlanetPosition {
+        +EphemerisBody body
+    }
+    class AsteroidPosition {
+        +AsteroidType asteroidType
+    }
+    class ChironPosition
+    class LunarNodePosition {
+        +LunarNodeDirection direction
+        +LunarNodeType nodeType
+    }
+    class LilithPosition {
+        +LilithType type
+    }
+    class PartOfFortunePosition {
+        +PartOfFortuneFormula formula
+        +bool isDayChart
+    }
+    class AnglePosition {
+        +AngleKind kind
+    }
+
+    ChartPoint <|-- MovingChartPoint
+    ChartPoint <|-- PartOfFortunePosition
+    ChartPoint <|-- AnglePosition
+    MovingChartPoint <|-- BodyPosition
+    MovingChartPoint <|-- LunarNodePosition
+    MovingChartPoint <|-- LilithPosition
+    BodyPosition <|-- PlanetPosition
+    BodyPosition <|-- AsteroidPosition
+    BodyPosition <|-- ChironPosition
 ```
-ChartPoint                  longitude / house / sign / degreeInSign / id
-└── MovingChartPoint        + longitudeSpeedPerDay / isRetrograde
-    └── BodyPosition        + latitude / distanceAu
-```
+
+`<<sealed>>` の 3 つは抽象の中間クラス。末端の 7 つが実際に作られる `final class`。
 
 | 階層 | 属するもの | 属さないもの |
 | --- | --- | --- |
@@ -183,11 +318,39 @@ AI 出力（[ai-export-spec.md](ai-export-spec.md)）も 2 つの配列に分か
 | --- | --- |
 | `HouseCalculator` | ハウスカスプの取得と在室ハウス判定 |
 | `PointCalculator` | 設定に従って `EphemerisBody` を選び、導出点（DSC・IC・South Node・Anti-Vertex・Part of Fortune）を算出する |
+| `ChartAssembler` | 天体位置・ハウス・感受点・アスペクトを 1 枚の `HoroscopeChart` にまとめる。natal と transit が共有する |
 | `NatalChartCalculator` | 出生情報から `HoroscopeChart`（natal）を組み立てる |
 | `TransitChartCalculator` | 対象日時から `HoroscopeChart`（transit）を組み立てる |
-| `SecondaryProgressionCalculator` | progressed date を算出し、その日時のチャートを組み立てる |
+| `SecondaryProgressionCalculator` | progressed date を算出する |
+| `ProgressedChartCalculator` | progressed date のチャートを組み立てる。形が違うため `ChartAssembler` を使わない |
 | `AspectCalculator` | 単一チャート内のアスペクト |
 | `CrossChartAspectCalculator` | 2 チャート間のアスペクト |
+| `AspectOverlapResolver` | 同一ペアに複数成立した種別を「主」と「候補」にまとめる |
+
+呼び出し関係（矢印は「使う」）。
+
+```mermaid
+flowchart TD
+    natalC[NatalChartCalculator]
+    transitC[TransitChartCalculator]
+    progC[ProgressedChartCalculator]
+    sp[SecondaryProgressionCalculator]
+    asm[ChartAssembler]
+    house[HouseCalculator]
+    point[PointCalculator]
+    asp[AspectCalculator]
+    cross[CrossChartAspectCalculator]
+    gw[["EphemerisGateway<br/>エンジンへの唯一の入口"]]
+
+    natalC --> asm
+    transitC --> asm
+    transitC --> cross
+    progC --> sp
+    progC --> house & point & asp & cross
+    asm --> house & point & asp
+    point --> house
+    asm & progC --> gw
+```
 
 ### 守ること
 

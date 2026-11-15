@@ -13,27 +13,26 @@
 
 Flutter（Dart）製の Android アプリ。サーバーを持たず、天文計算も保存もすべて端末内で行う。
 
-```
-利用者が入力した出生情報
-  │
-  │  ① 壁時計時刻を、出生地の IANA タイムゾーンで UTC へ
-  ▼  TimeZoneService          lib/core/time_zone.dart
-  │
-  │  ② UTC をユリウス日へ（計算エンジンへ渡す唯一の時刻型）
-  ▼  JulianDay                lib/core/julian_day.dart
-  │
-  │  ③ 天体位置・ハウスカスプを取得
-  ▼  EphemerisGateway         lib/domain/ephemeris/           … 抽象ポート
-  │   └ SwephEphemerisGateway lib/infrastructure/ephemeris/   … Swiss Ephemeris
-  │
-  │  ④ 感受点・在室ハウス・アスペクトを組み立てる
-  ▼  *Calculator              lib/domain/calculation/
-  │
-  │  ⑤ 計算結果を provider に載せ、表示状態で絞り込む
-  ▼  Riverpod provider        lib/application/
-  │
-  │  ⑥ 円と一覧に描く
-  ▼  CustomPainter / Widget   lib/presentation/
+```mermaid
+flowchart TD
+    input(["利用者が入力した出生情報<br/>壁時計時刻 + IANA タイムゾーン ID"])
+
+    subgraph pure["純 Dart（Flutter に依存しない）"]
+        tz["① TimeZoneService<br/>壁時計時刻を出生地のタイムゾーンで UTC へ<br/>lib/core/time_zone.dart"]
+        jd["② JulianDay<br/>UTC をユリウス日へ。エンジンへ渡す唯一の時刻型<br/>lib/core/julian_day.dart"]
+        gw[["③ EphemerisGateway（抽象ポート）<br/>天体位置・ハウスカスプを取得<br/>lib/domain/ephemeris/"]]
+        calc["④ *Calculator<br/>感受点・在室ハウス・アスペクトを組み立てる<br/>lib/domain/calculation/"]
+    end
+
+    sweph["SwephEphemerisGateway<br/>Swiss Ephemeris（package:sweph）<br/>lib/infrastructure/ephemeris/"]
+
+    subgraph flutter["Flutter 側"]
+        prov["⑤ Riverpod provider<br/>計算結果を載せ、表示状態で絞り込む<br/>lib/application/"]
+        ui["⑥ CustomPainter / Widget<br/>円と一覧に描く<br/>lib/presentation/"]
+    end
+
+    input --> tz --> jd --> gw --> calc --> prov --> ui
+    sweph -. 実装 .-> gw
 ```
 
 **①〜④ は Flutter に依存しない純 Dart**（③ の実装だけが例外）。
@@ -109,11 +108,28 @@ AGPL は**ネットワーク経由で使わせる場合にもソース開示義�
 
 ## 4. 層構成と依存規則
 
+矢印は「import してよい向き」。逆向きの import は層境界テストが落とす。
+
+```mermaid
+flowchart LR
+    presentation --> application --> domain
+    infrastructure --> domain
+    presentation --> domain
+    application -. "provider での配線のみ" .-> infrastructure
+    domain --> core
+    application --> core
+    infrastructure --> core
+    presentation --> core
+
+    sweph[/"package:sweph"/]
+    infrastructure -- "ephemeris/ だけ" --> sweph
 ```
-presentation → application → domain ← infrastructure
-                                ↑
-                              core
-```
+
+- 中心は `presentation → application → domain ← infrastructure`。
+  `domain` はどこにも依存しない（`core` を除く）
+- `application → infrastructure` は、ポートに実装を差し込む provider
+  （`ephemerisGatewayProvider`・`storage_providers.dart` など）に限られる
+- `core` は全層から使われる基盤で、自身は何も import しない
 
 ```
 lib/
@@ -185,11 +201,12 @@ Bottom Navigation には出さず、チャート画面の内部で切り替え�
 
 `SwephEphemerisGateway.initialize()` を呼ぶのは
 [`ephemerisInitializationProvider`](../lib/application/ephemeris_providers.dart) だけ。
-現状この provider を watch しているのは設定タブの診断カード
-（[placeholder_pages.dart](../lib/presentation/shell/placeholder_pages.dart)）であり、
-`natalChartProvider` は初期化の完了を待っていない。
+`natalChartProvider` / `transitChartProvider` / `progressedChartProvider` は
+エンジンに問い合わせる前にこの provider の完了を `await` する。
 `position()` / `houses()` は未初期化なら `EphemerisException` を投げるため、
-エンジン呼び出し前の初期化保証は起動経路の配線に依存している。
+起動直後に保存済みの出生情報が復元されて計算が走っても、初期化と競合しないようにしている。
+設定タブの診断カード（[placeholder_pages.dart](../lib/presentation/shell/placeholder_pages.dart)）も
+同じ provider を watch している。
 
 ---
 
@@ -278,16 +295,76 @@ calculation-spec.md の 3.3 と
 [lib/application/chart_providers.dart](../lib/application/chart_providers.dart) の構成が
 そのままこのプロジェクトの中心的な制約を表している。
 
-```
-入力（出生情報・計算設定）
-  └─ natalChartProvider          … 計算結果。ここだけがエンジンを呼ぶ
-       ├─ visiblePointsProvider  … 表示フィルタを掛けたビュー
-       └─ visibleAspectsProvider … アスペクトフィルタを掛けたビュー
-            └─ selectedPointAspectsProvider … 選択中の点に関係するものだけ
+矢印 `A --> B` は「B が A を watch する」（A が変わると B が作り直される）。
 
-表示状態（チャート種別・表示フィルタ・アスペクトフィルタ・選択中の点）
-  └─ 上のビューだけが依存する。natalChartProvider からは依存されない
+### 7.1 計算結果の provider
+
+エンジンを呼ぶのはこの 3 つだけ。入力は出生情報・計算設定・対象日時で、**表示状態は 1 本も入ってこない。**
+
+```mermaid
+flowchart LR
+    subgraph input["入力（変えると再計算する）"]
+        birth[birthDataProvider]
+        settings[calculationSettingsProvider]
+        target["targetDateTimeProvider<br/>対象日時"]
+    end
+
+    subgraph engine["エンジン"]
+        gw[ephemerisGatewayProvider]
+        init["ephemerisInitializationProvider<br/>完了を await する"]
+    end
+
+    subgraph calc["計算結果"]
+        natal[(natalChartProvider)]
+        transit[(transitChartProvider)]
+        prog[(progressedChartProvider)]
+    end
+
+    birth & settings & gw & init --> natal & transit & prog
+    target --> transit & prog
+    natal -- "ハウスの基準と<br/>アスペクトの相手" --> transit & prog
 ```
+
+### 7.2 表示状態と導出ビュー（ネイタル側）
+
+表示状態は導出ビューにだけ流れ込み、`natalChartProvider` へは戻らない。
+
+```mermaid
+flowchart TD
+    natal[(natalChartProvider)]
+
+    subgraph display["表示状態（変えても再計算しない）"]
+        pf[pointDisplayFilterProvider]
+        af["aspectFilterProvider<br/>円の線"]
+        alf["aspectListFilterProvider<br/>一覧"]
+        alv[aspectListVisibleOnlyProvider]
+        als[aspectListSelectedOnlyProvider]
+        sel[selectedChartPointProvider]
+    end
+
+    vp["visiblePointsProvider<br/>円に出す感受点"]
+    va["visibleAspectsProvider<br/>円に引く線"]
+    la["listedAspectsProvider<br/>一覧に並べるもの"]
+    spa["selectedPointAspectsProvider<br/>選択中の点の関連アスペクト"]
+
+    natal --> vp & va & la
+    pf --> vp
+    vp --> va
+    af --> va
+    vp & alf & alv & als & sel --> la
+    sel --> spa
+    va --> spa
+
+    classDef calcNode fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef viewNode fill:#dcfce7,stroke:#15803d,color:#0f172a
+    class natal calcNode
+    class vp,va,la,spa viewNode
+```
+
+トランジット／プログレスを重ねたときの provider（`overlayChartProvider` から
+`visibleCrossChartAspectsProvider` などへ）も同じ形をしている。構成は
+[overlay_providers.dart](../lib/application/overlay_providers.dart) の冒頭コメントにある。
+**ネイタル表示中は重ねるチャートの provider を watch しないので、外側の計算は走らない。**
 
 **`natalChartProvider` は表示系の provider を一切 watch しない。**
 だから表示フィルタを変えても再計算されず、計算結果が破棄されることもない。
