@@ -38,7 +38,8 @@ import 'ai_export_scope.dart';
 /// この出力スキーマの版（`D-16`）。
 ///
 /// スキーマを変えたら上げる。`charts` を配列にした時点で `2`（`D-23`）。
-const String aiExportSchemaVersion = '2';
+/// 自前のカスプを `ownHouses` へ分けた時点で `3`（`D-27`）。
+const String aiExportSchemaVersion = '3';
 
 /// 黄経などの角度を出力するときの小数桁数（`D-17`）。
 const int exportedAngleFractionDigits = 6;
@@ -173,7 +174,10 @@ class ChartJsonEncoder {
       'partOfFortune': _point(chart.partOfFortune),
       'chiron': _point(chart.chiron),
       'asteroids': _points(chart.asteroids),
-      'houses': <Object?>[for (final cusp in chart.cusps) _cusp(cusp)],
+      // **在室判定に使ったカスプだけを `houses` に出す**（`D-27`）。
+      // 重ねたチャートの自前のカスプは別のキーへ逃がす。同じ名前で並べると、
+      // 点の `house`（ネイタル基準）と `houses` の番号が別物を指してしまう。
+      ..._houseEntries(chart),
       'aspects': <Object?>[
         for (final aspect in chart.aspects)
           if (scope.allowsAspect(aspect, scope.includedPointIds(chart)))
@@ -256,6 +260,20 @@ class ChartJsonEncoder {
     }
 
     return map;
+  }
+
+  /// ハウスのカスプ。**キー名がどのチャートの分割かを語るようにする**（`D-27`）。
+  ///
+  /// - `houses` … 点の `house` を判定したカスプ（`houseReference` が自分自身）
+  /// - `ownHouses` … このチャート自身の分割。在室判定には使っていない。
+  ///   自前の分割を持たないチャート（progressed、`D-14`）では空配列になる
+  Map<String, Object?> _houseEntries(HoroscopeChart chart) {
+    final key = chart.houseReference == chart.chartType
+        ? 'houses'
+        : 'ownHouses';
+    return <String, Object?>{
+      key: <Object?>[for (final cusp in chart.cusps) _cusp(cusp)],
+    };
   }
 
   Map<String, Object?> _cusp(HouseCusp cusp) => <String, Object?>{

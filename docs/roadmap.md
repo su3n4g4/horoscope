@@ -11,7 +11,7 @@ Phase の内容は初回要件定義に基づく。Phase 0 だけは後から追
 | --- | --- |
 | [architecture.md](architecture.md) | 技術構成（層・状態管理・永続化・描画・ビルド・テストの置き場） |
 | [domain-model.md](domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
-| [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
+| [ai-export-spec.md](ai-export-spec.md) | AI 出力の JSON スキーマ |
 | [decisions.md](decisions.md) | 占星術・UI 上の判断と、その回答記録（**`D-01`〜`D-20` 回答済み・`D-21` 未回答**） |
 | [calculation-spec.md](calculation-spec.md) | 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス）と検証体制 |
 | [external-verification.md](external-verification.md) | 外部ソースとの照合手順 |
@@ -421,10 +421,7 @@ Phase 3（Phase 5・6 が未了なら、その分の出力項目は後回しに�
 
 ### タスク
 
-- [x] 日本語テキスト出力
-      — `buildAiExportText`。**presentation 層に置いた。** 日本語の表示名は
-      `astrology_labels.dart` にしか置かない決まりなので、日本語を組み立てる
-      処理をドメインへ置けない（英語キーだけの JSON は domain のまま）
+- [x] ~~日本語テキスト出力~~ — 実装したが不要と判断して削除した（`D-28`、2026-12-28）
 - [x] JSON 出力
 - [x] AI 出力範囲の選択（**表示フィルタとは独立した状態**）
       — シートで感受点グループ・小惑星・アスペクトのカテゴリ・個別種別・
@@ -450,28 +447,25 @@ progressed も出力に入る（`charts` 配列と進行日時・年長）。
 - 表示フィルタで非表示のアスペクトを AI 出力に含められる（逆も可）
 - JSON キー・内部 ID に日本語が含まれない（テストで機械的に確認）
 - 使用した計算方式（ハウス方式・Node・Lilith・Part of Fortune 式・年長）がすべて出力に含まれる
-- 期待されるテスト: `test/application/json_export_test.dart` / `test/application/text_export_test.dart`
+- 期待されるテスト: `test/application/json_export_test.dart`
       — JSON ぶんは `test/application/json_export_test.dart`（出力に入る枚数と
       表示フィルタからの独立）/ `test/domain/chart_json_encoder_test.dart`
       （スキーマと丸め）/ `test/presentation/chart_page_test.dart`
-      （コピーの導線）。テキスト出力ぶんは未着手
+      （コピーの導線）
 
 JSON ぶんは 3 条件すべて満たした（2026-10-15、年長だけは未実装のため null）。
 **実機でのコピー動作を確認済み**（2026-10-16、debug ビルド）。
 貼り付け先での中身の確認はまだなので、スキーマが実用に足るかは未検証。
-**残り 2 つも満たした**（2026-10-23）。形式が 2 つ・操作が 2 つ
-（コピー／保存）になったので、操作列のボタンをメニューにした。
+**保存も満たした**（2026-10-23）。操作が 2 つ（コピー／保存）になったので、
+操作列のボタンをメニューにした。
 
-実装中に**両方の形式に同じ穴**を見つけて直した。出力範囲から外した天体を
+実装中に見つけた穴を直した。出力範囲から外した天体を
 参照するアスペクトが残っていた（「位置が出力に無い点とのアスペクト」が
 並び、受け取った側が相手の度数を知れない。`D-23` と同じ問題）。
-判定は `AiExportScope.allowsAspect` に 1 つだけ置き、JSON とテキストの
-両方がそれを通す。
+判定は `AiExportScope.allowsAspect` に 1 つだけ置く。
 
-テキスト出力の検証は `test/presentation/chart_text_builder_test.dart`
-（16 件。クロスチャートで必ずチャート種別が前置されること、逆行の明示、
-使用した方式の省略なし）。保存は
-`test/infrastructure/file_ai_export_repository_test.dart`（10 件）。
+保存の検証は
+`test/infrastructure/file_ai_export_repository_test.dart`。
 UI の配線は `test/presentation/chart_page_test.dart`（偽リポジトリで検証。
 ウィジェットテストの擬似時間では `dart:io` の完了が進まないため）。
 
@@ -490,6 +484,15 @@ MediaStore へ実際に書けるかは実機で確かめる。
 出生日時・出生地が入る。送信も同期もしない点は変わらない。
 
 
+**実機が出力したファイルを読んで直した**（2026-11-15）。端末側は個人プロファイル
+（user 0）へ入れ直して確認した。`generatedAt` にオフセットが付き、
+`utcDateTime` が往復の丸めを含まない値になることを
+ダウンロードしたファイルで確かめた。
+
+残っていた 1 件も直した（`D-27`、`schemaVersion` は `3`）。重ねたチャートが
+**自前のカスプを `houses` と名乗っていた**ため、点の `house`（ネイタル基準、
+`D-22`）と同じ番号が別のカスプを指していた。自前の分割は `ownHouses` へ分けた。
+
 全件の出力は**ネイタルのみ 7.5 万文字 / トランジットを重ねて 27 万文字**
 （fixture の基準チャートで実測。クロスチャートアスペクトが 348 件になるのが主因）。
 そのままでは AI 側で読み落とされるため、出力範囲の選択を先に入れた（2026-10-16）。
@@ -497,7 +500,7 @@ MediaStore へ実際に書けるかは実機で確かめる。
 
 ### 要判断
 
-`D-16` `D-17` `D-23` `D-26`
+`D-16` `D-17` `D-23` `D-26` `D-27` `D-28`
 
 ---
 

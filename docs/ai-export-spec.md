@@ -1,7 +1,7 @@
 # AI 出力仕様
 
 計算結果を AI へ渡すための出力形式。初回要件定義のスキーマをここに固定する。
-実装は Phase 8（[roadmap.md](roadmap.md)）。
+実装は Phase 8（[roadmap.md](roadmap.md)）。形式は JSON だけ（`D-28`）。
 
 **このファイルに天体位置の実数値を書かない。** 構造と型だけを示す。
 サンプルに具体的な黄経・度数を埋めると、それが期待値として参照されてしまう。
@@ -127,7 +127,8 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 | `partOfFortune` | object | Part of Fortune |
 | `chiron` | object | Chiron |
 | `asteroids` | object[] | 有効な小惑星 |
-| `houses` | object[] | 12 ハウスのカスプ |
+| `houses` | object[] | 12 ハウスのカスプ。**点の `house` を判定したカスプ**。`houseReference` が自分自身のチャートにだけ入る（`D-27`） |
+| `ownHouses` | object[] | このチャート自身のカスプ。在室判定には使っていない。`houseReference` が他のチャートのときに入り、自前の分割を持たないチャート（progressed、`D-14`）では空配列（`D-27`） |
 | `aspects` | object[] | 同一チャート内のアスペクト |
 
 `birthData`:
@@ -167,7 +168,7 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 | --- | --- |
 | `planets` / `chiron` / `asteroids` | `latitude`, `distanceAu`, `longitudeSpeedPerDay` |
 | `angles` | `kind`（`ascendant` / `midheaven` / `descendant` / `ic` / `vertex` / `antiVertex`）, `isDerived` |
-| `nodes` | `direction`（`north` / `south`）, `nodeType` |
+| `nodes` | `direction`（`northNode` / `southNode`）, `nodeType` |
 | `lilith` | `lilithType` |
 | `partOfFortune` | `formula`, `isDayChart` |
 | `asteroids` | `asteroidType` |
@@ -177,7 +178,7 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 `partOfFortune` の `isDayChart` は**判定に使った昼夜フラグ**で、
 境界付近の扱いが流派で分かれるため必ず出力する。
 
-`houses`:
+`houses` / `ownHouses` の各要素:
 
 ```jsonc
 {
@@ -187,6 +188,14 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
   "degreeInSign": 0.0
 }
 ```
+
+**キー名がどちらのチャートの分割かを語るようにする**（`D-27`）。
+重ねたチャートの点は `houseReference` のカスプで在室判定している（`D-22`）ので、
+自前のカスプを `houses` と名乗らせてはいけない。同じ名前で並べると
+点の `house`（ネイタル基準）と `houses[n].house`（トランジット自身）が
+同じ番号で別のカスプを指し、「太陽 232.9° が第 3 ハウス（カスプ 83.9°）にある」
+という読みが成り立ってしまう。受け取る側が `houseReference` を見てから
+`houses` の意味を切り替えてくれる保証は無い。
 
 ### アスペクト
 
@@ -214,85 +223,15 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 **`chartType` を落とさないこと。** `crossChartAspects` は `from` と `to` の
 `chartType` が異なる。色やセクション分けだけで区別し、データから消す実装にしない。
 
+**両端が出力に入っているものだけ出す**（判定は `AiExportScope.allowsAspect` の
+1 か所）。片端だけだと相手の度数が出力に無いアスペクトが並ぶ。
+
 同一ペアに複数のアスペクトが成立した場合（Trine と Trinovile）、
 **候補を破棄せず両方出力する。** 深い読みではその重複自体に意味があるため。
 
 ---
 
-## 3. 日本語テキスト出力
-
-人間が読め、そのまま AI へ貼れる形式。日本語表示名を使う。
-
-実装は `lib/presentation/export/chart_text_builder.dart`。
-**presentation 層に置いてある。** 日本語の表示名は `astrology_labels.dart` に
-しか置かない決まり（CLAUDE.md）なので、日本語を組み立てる処理は
-ドメインへ置けない。英語キーだけの JSON（`ChartJsonEncoder`）は domain 層。
-
-**アスペクトは両端が出力に入っているものだけ出す**（JSON と同じ規則。
-判定は `AiExportScope.allowsAspect` の 1 か所）。片端だけだと
-「位置が出力に無い点とのアスペクト」が並び、相手の度数が分からない。
-
-### 含める項目
-
-- チャート種別
-- 出生情報（名前・生年月日時・タイムゾーン・出生地・緯度経度）
-- 対象日時
-- Progressed Date（プログレスの場合）
-- 計算設定（ハウス方式・Node・Lilith・Part of Fortune 式・年長・オーブプロファイル）
-- 天体
-- 感受点
-- 小惑星
-- ハウス
-- アスペクト
-- クロスチャートアスペクト
-
-### 構造
-
-数値は実装時に計算結果から埋める。ここでは**プレースホルダで構造だけ**示す。
-
-```text
-【チャート種別】
-ネイタル
-
-【出生情報】
-名前: <名前>
-生年月日時: <YYYY年M月D日 H:MM>（<IANA タイムゾーン>）
-出生地: <地名> 緯度 <lat> / 経度 <lon>
-
-【計算設定】
-ハウスシステム: プラシーダス
-ノード: トゥルーノード
-リリス: ミーンリリス
-パート・オブ・フォーチュン: 昼夜切替（判定: <昼|夜>）
-
-【天体】
-太陽  <サイン> <度>°<分>'<秒>"  第<N>ハウス  <順行|逆行>
-月    <サイン> <度>°<分>'<秒>"  第<N>ハウス  <順行|逆行>
-...
-
-【ハウス】
-第1ハウス  <サイン> <度>°<分>'
-...
-
-【アスペクト】
-<天体名> <アスペクト名> <天体名>  オーブ <度>°<分>'  （<分類>）
-...
-
-【クロスチャートアスペクト】
-ネイタル<天体名> × トランジット<天体名>  <アスペクト名>  オーブ <度>°<分>'
-```
-
-### 守ること
-
-- **クロスチャートではチャート種別を文字列として書く。**「ネイタル太陽」「トランジット土星」。
-  AI は色を見られないので、所属が文面から分からないと解釈できない。
-- 逆行を明示する。
-- 度分秒は表示用。**丸める前にサインを判定する**（[domain-model.md](domain-model.md) §2.3）。
-- 使用した計算方式を省略しない。
-
----
-
-## 4. 要判断
+## 3. 要判断
 
 実装前に決める必要があるもの。回答は [decisions.md](decisions.md)。
 
@@ -300,3 +239,6 @@ progressed が入っていなくても設定値を出す。** 「どの方式で
 | --- | --- |
 | `D-16` | `metadata.schemaVersion` を入れるか（要件定義には無い追加案） |
 | `D-17` | 黄経の小数桁数。AI へ渡す際に何桁まで出すか |
+| `D-23` | 複数チャートを 1 つの出力へ入れる形（`charts` 配列） |
+| `D-27` | 重ねたチャートのハウスカスプをどのキーで出すか |
+| `D-28` | 日本語テキスト出力を持つか（持たない） |

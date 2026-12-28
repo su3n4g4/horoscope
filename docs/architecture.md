@@ -558,7 +558,7 @@ Markdown や JSON の編集では analyze は走らない。
 | ドメインモデルの型と計算責務 | [domain-model.md](domain-model.md) |
 | 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス） | [calculation-spec.md](calculation-spec.md) |
 | 何をもって計算が正しいとするか | [calculation-spec.md の 9 章](calculation-spec.md#9-検証体制) |
-| AI 出力の JSON スキーマと日本語テキスト形式 | [ai-export-spec.md](ai-export-spec.md) |
+| AI 出力の JSON スキーマ | [ai-export-spec.md](ai-export-spec.md) |
 | 外部照合の手順 | [external-verification.md](external-verification.md) |
 | アスペクト角・オーブ既定値・感受点の式 | `astrology-reference` skill **（数値の唯一の出どころ）** |
 | fixture の採取手順 | `ephemeris-fixture` skill |

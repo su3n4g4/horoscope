@@ -42,35 +42,20 @@ void main() {
       // 端末のタイムゾーンで付けると、設定を変えたときに並び順が崩れる。
       final saved = await repository.save(
         contents: 'x',
-        format: AiExportFormat.text,
+        format: AiExportFormat.json,
         at: DateTime.utc(2026, 1, 2, 3, 4, 5),
       );
 
-      expect(saved.fileName, 'horoscope-20260102-030405.txt');
+      expect(saved.fileName, 'horoscope-20260102-030405.json');
       expect(saved.savedAt, DateTime.utc(2026, 1, 2, 3, 4, 5));
     });
 
-    test('形式ごとに拡張子が変わる', () async {
-      final json = await repository.save(
-        contents: '{}',
-        format: AiExportFormat.json,
-        at: DateTime.utc(2026, 10, 23, 1),
-      );
-      final text = await repository.save(
-        contents: '【出生情報】',
-        format: AiExportFormat.text,
-        at: DateTime.utc(2026, 10, 23, 2),
-      );
-
-      expect(json.fileName, endsWith('.json'));
-      expect(text.fileName, endsWith('.txt'));
-    });
-
     test('日本語がそのまま読み直せる', () async {
-      const contents = '【天体】\n太陽　水瓶座 15°24\'05"　第5ハウス　順行';
+      // 氏名と出生地は日本語のまま出力に入る。
+      const contents = '{"name":"山田　花子","placeName":"東京都"}';
       final saved = await repository.save(
         contents: contents,
-        format: AiExportFormat.text,
+        format: AiExportFormat.json,
         at: DateTime.utc(2026, 10, 23, 3),
       );
 
@@ -107,7 +92,7 @@ void main() {
       );
       await repository.save(
         contents: 'b',
-        format: AiExportFormat.text,
+        format: AiExportFormat.json,
         at: DateTime.utc(2026, 10, 23, 10),
       );
       await repository.save(

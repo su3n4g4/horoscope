@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:horoscope/core/app_version.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/calculation/natal_chart_calculator.dart';
+import 'package:horoscope/domain/calculation/progressed_chart_calculator.dart';
 import 'package:horoscope/domain/calculation/transit_chart_calculator.dart';
 import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/export/chart_json_encoder.dart';
@@ -28,15 +29,17 @@ import 'natal_chart_calculator_test.dart' show buildReferenceBirthData;
 
 const String _fixturePath = 'test/fixtures/reference_ephemeris.json';
 
-DateTime _referenceTransitUtc() {
+DateTime _referenceUtc(String key) {
   final json =
       jsonDecode(File(_fixturePath).readAsStringSync()) as Map<String, dynamic>;
   final reference = json['reference'] as Map<String, dynamic>;
   return TimeZoneService.resolve(
     zoneId: reference['zoneId'] as String,
-    localWallClock: DateTime.parse(reference['transitLocal'] as String),
+    localWallClock: DateTime.parse(reference[key] as String),
   ).utc;
 }
+
+DateTime _referenceTransitUtc() => _referenceUtc('transitLocal');
 
 /// 出力時刻は固定する（`DateTime.now()` を検証に混ぜない）。
 final DateTime _generatedAt = DateTime.utc(2026, 10, 15, 12, 30);
@@ -325,6 +328,64 @@ void main() {
         (houses.first as Map)['cuspLongitude'],
         closeTo(natal.cusps.first.longitude, 1e-6),
       );
+    });
+
+    test('重ねたチャートの自前のカスプは ownHouses に出る（D-27）', () {
+      final charts =
+          mapOf(<HoroscopeChart>[natal, transit])['charts'] as List<Object?>;
+      final transitMap = charts[1] as Map<String, Object?>;
+
+      // **`houses` と名乗ってはいけない。** 点の `house` はネイタル基準なので、
+      // 同じ名前で並べると同じ番号が別のカスプを指す。
+      expect(transitMap.containsKey('houses'), isFalse);
+      final own = transitMap['ownHouses'] as List<Object?>;
+      expect(own, hasLength(12));
+      expect(
+        (own.first as Map)['cuspLongitude'],
+        closeTo(transit.cusps.first.longitude, 1e-6),
+      );
+      // 計算結果は捨てていない。トランジット自身の分割は残っている。
+      expect(transit.cusps, hasLength(12));
+      expect(transitMap['houseReference'], 'natal');
+    });
+
+    test('自前の分割を持たないチャートは ownHouses が空（D-14 / D-27）', () async {
+      final progressed = await ProgressedChartCalculator(gateway: gateway)
+          .calculate(
+            birthData: birthData,
+            birthUtc: natal.julianDay.toUtc(),
+            targetUtc: _referenceUtc('progressedTargetLocal'),
+            natalChart: natal,
+          );
+
+      final charts =
+          mapOf(<HoroscopeChart>[natal, progressed])['charts'] as List<Object?>;
+      final progressedMap = charts[1] as Map<String, Object?>;
+
+      // 「キーが無い」ではなく「空」。分割を持たないことがデータとして読める。
+      expect(progressedMap['ownHouses'], isEmpty);
+      expect(progressedMap.containsKey('houses'), isFalse);
+      expect(progressedMap['houseReference'], 'natal');
+    });
+
+    test('在室判定に使ったカスプが houses に入る（D-27）', () {
+      final charts =
+          mapOf(<HoroscopeChart>[natal, transit])['charts'] as List<Object?>;
+      final natalMap = charts[0] as Map<String, Object?>;
+      final houses = natalMap['houses'] as List<Object?>;
+
+      // トランジットの点もこのカスプで判定してある。番号の出どころが
+      // 出力の中で 1 つに決まる。
+      expect(natalMap['houseReference'], 'natal');
+      expect(houses, hasLength(12));
+      expect(natalMap.containsKey('ownHouses'), isFalse);
+
+      final transitSun =
+          ((charts[1] as Map)['planets'] as List<Object?>).firstWhere(
+                (planet) => (planet as Map)['id'] == 'sun',
+              )
+              as Map<String, Object?>;
+      expect(transitSun['house'], transit.pointById('sun')!.house);
     });
 
     test('アングルは導出かどうかを持つ', () {

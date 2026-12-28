@@ -54,18 +54,6 @@ void main() {
       expect(arguments['contents'], '{"charts":[]}');
     });
 
-    test('テキストは text/plain で渡す', () async {
-      await saver.save(
-        contents: '【出生情報】',
-        format: AiExportFormat.text,
-        at: DateTime.utc(2026, 10, 23, 1, 2, 3),
-      );
-
-      final arguments = calls.single.arguments as Map<Object?, Object?>;
-      expect(arguments['fileName'], 'horoscope-20261023-010203.txt');
-      expect(arguments['mimeType'], 'text/plain');
-    });
-
     test('ファイル名の時刻は UTC', () {
       // 端末のタイムゾーンで付けると設定を変えたときに並び順が崩れる。
       expect(

@@ -931,7 +931,7 @@ void main() {
 
     /// 出力メニューを開いて項目を選ぶ。
     ///
-    /// 形式が 2 つ・操作が 2 つになったのでメニューになっている。
+    /// 操作が 2 つ（コピー／保存）あるのでメニューになっている。
     Future<void> chooseExport(WidgetTester tester, String item) async {
       await tester.tap(find.text('AIへ出力'));
       await tester.pumpAndSettle();
@@ -973,19 +973,6 @@ void main() {
       expect(decoded['crossChartAspects'], isNotEmpty);
     });
 
-    testWidgets('日本語テキストもコピーできる', (tester) async {
-      final copied = interceptClipboard(tester);
-      await pumpChartPage(tester, birthData: buildBirthData());
-
-      await chooseExport(tester, '日本語テキストをコピー');
-
-      expect(copied, hasLength(1));
-      // JSON ではなく人が読める形。
-      expect(copied.single, contains('【出生情報】'));
-      expect(copied.single, contains('【ネイタル・天体と感受点】'));
-      expect(find.textContaining('日本語テキストをコピーしました'), findsOneWidget);
-    });
-
     testWidgets('ダウンロードへ保存する', (tester) async {
       final saver = RecordingPublicExportSaver();
       await pumpChartPage(
@@ -1003,21 +990,6 @@ void main() {
       expect(format, AiExportFormat.json);
       expect(jsonDecode(contents), isA<Map<String, dynamic>>());
       expect(find.textContaining('ダウンロードに保存しました'), findsOneWidget);
-    });
-
-    testWidgets('テキストもダウンロードへ保存する', (tester) async {
-      final saver = RecordingPublicExportSaver();
-      await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-        publicSaver: saver,
-      );
-
-      await chooseExport(tester, '日本語テキストを端末に保存');
-
-      final (contents, format) = saver.saved.single;
-      expect(format, AiExportFormat.text);
-      expect(contents, contains('【出生情報】'));
     });
 
     testWidgets('ダウンロードへ保存できない端末ではアプリ内へ落とす', (tester) async {

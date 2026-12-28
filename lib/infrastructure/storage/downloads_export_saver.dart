@@ -75,7 +75,5 @@ class DownloadsExportSaver implements PublicExportSaver {
 
   static String _mimeTypeOf(AiExportFormat format) => switch (format) {
     AiExportFormat.json => 'application/json',
-    // `text/plain; charset=utf-8` にすると拡張子が付け替えられる端末がある。
-    AiExportFormat.text => 'text/plain',
   };
 }

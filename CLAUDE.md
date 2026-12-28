@@ -24,7 +24,7 @@
 | [docs/decisions.md](docs/decisions.md) | 占星術・UI 上の判断と回答記録 |
 | [docs/architecture.md](docs/architecture.md) | 技術構成（層・状態管理・永続化・描画・ビルド・テストの置き場） |
 | [docs/domain-model.md](docs/domain-model.md) | ドメインモデル・計算責務・状態管理の設計 |
-| [docs/ai-export-spec.md](docs/ai-export-spec.md) | AI 出力の JSON スキーマと日本語テキスト形式 |
+| [docs/ai-export-spec.md](docs/ai-export-spec.md) | AI 出力の JSON スキーマ |
 | [docs/calculation-spec.md](docs/calculation-spec.md) | 算出の詳細（時刻・Swiss Ephemeris・天体・ハウス）と検証体制 |
 | [docs/external-verification.md](docs/external-verification.md) | 外部ソースとの照合手順 |
 | `astrology-reference` skill | アスペクト角・オーブ既定値・感受点の式 |

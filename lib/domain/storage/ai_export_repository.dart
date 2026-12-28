@@ -9,8 +9,7 @@ library;
 
 /// 保存する出力の形式。拡張子とまとめて持つ。
 enum AiExportFormat {
-  json('json'),
-  text('txt');
+  json('json');
 
   const AiExportFormat(this.extension);
 
