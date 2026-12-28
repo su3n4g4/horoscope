@@ -25,8 +25,11 @@ esac
 project_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 cd "$project_dir" 2>/dev/null || exit 0
 
+# shellcheck source=flutter_env.sh
+. "$project_dir/.claude/hooks/flutter_env.sh"
+
 # --no-pub で依存解決を省いて高速化する。
-output=$(flutter analyze --no-pub 2>&1)
+output=$(run_flutter analyze --no-pub 2>&1)
 
 if printf '%s' "$output" | grep -q "No issues found"; then
   exit 0

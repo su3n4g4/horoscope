@@ -24,9 +24,12 @@ if [ ! -d lib ]; then
   exit 0
 fi
 
+# shellcheck source=flutter_env.sh
+. "$(dirname "$0")/flutter_env.sh"
+
 # compact レポータは進捗を復帰文字で上書きするため、失敗内容が 1 行に潰れて読めない。
 # failures-only は落ちたテストだけを行単位で出す。
-output=$(flutter test --reporter failures-only 2>&1)
+output=$(run_flutter test --reporter failures-only 2>&1)
 status=$?
 
 if [ "$status" -eq 0 ]; then

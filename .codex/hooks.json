@@ -29,7 +29,7 @@
           {
             "type": "command",
             "command": "bash .codex/hooks/test_before_stop.sh",
-            "timeout": 180
+            "timeout": 300
           }
         ]
       }
