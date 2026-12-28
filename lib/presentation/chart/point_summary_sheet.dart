@@ -17,6 +17,7 @@ import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_point_ref.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
+import '../../domain/model/sign_classification.dart';
 import '../l10n/astrology_labels.dart';
 import 'aspect_detail_sheet.dart';
 import 'aspect_list_sheet.dart';
@@ -51,6 +52,13 @@ class PointSummarySheet extends ConsumerWidget {
     final aspects = ref.watch(selectedPointAspectsProvider);
     final crossChart = ref.watch(selectedPointCrossChartAspectsProvider);
     final theme = Theme.of(context);
+
+    // 区分表などからは円で非表示の点も選べる。表示設定は変えずに、
+    // 非表示であることだけを示す。
+    final visible = selected.chartType == ChartType.natal
+        ? ref.watch(visiblePointsProvider)
+        : ref.watch(visibleOverlayPointsProvider);
+    final hiddenOnWheel = !visible.any((p) => p.id == point.id);
 
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
@@ -99,6 +107,12 @@ class PointSummarySheet extends ConsumerWidget {
               Text(
                 _positionText(chart, point),
                 style: theme.textTheme.bodyMedium,
+              ),
+              Text(
+                '${labelOfSignElement(point.sign.element)}'
+                '・${labelOfSignModality(point.sign.modality)}'
+                '${hiddenOnWheel ? '　円では非表示' : ''}',
+                style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 4),
               Flexible(

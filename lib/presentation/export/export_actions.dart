@@ -135,7 +135,9 @@ class AiExportMenuButton extends ConsumerWidget {
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        // 中身の幅だけを取る（操作列が折り返すときに 1 行を占有しない）。
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
               Icons.ios_share,

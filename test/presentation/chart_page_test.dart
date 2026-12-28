@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:horoscope/application/analysis_panel_providers.dart';
 import 'package:horoscope/application/chart_providers.dart';
 import 'package:horoscope/application/export_providers.dart';
 import 'package:horoscope/application/storage_providers.dart';
@@ -39,6 +40,7 @@ import 'package:horoscope/presentation/chart/point_labels.dart';
 import 'package:horoscope/presentation/l10n/astrology_labels.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
 import 'package:horoscope/presentation/chart/point_summary_sheet.dart';
+import 'package:horoscope/presentation/chart/selection_bar.dart';
 
 import '../support/synthetic_ephemeris_gateway.dart';
 
@@ -157,6 +159,14 @@ class RecordingAiExportRepository implements AiExportRepository {
     _contents.remove(export.fileName);
   }
 }
+
+/// 操作列の「アスペクト」ボタン（一覧の Bottom Sheet を開く）。
+///
+/// ネイタル表示では分析パネルにも同じ名前のタブがあるので、ボタンに限定する。
+Finder aspectListButton() => find.ancestor(
+  of: find.text('アスペクト'),
+  matching: find.byWidgetPredicate((widget) => widget is TextButton),
+);
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -522,7 +532,7 @@ void main() {
         birthData: buildBirthData(),
       );
 
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       // トランジットはトランジット表示で見るもの。切替も出さない。
@@ -538,7 +548,7 @@ void main() {
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       // 既定で含める。
@@ -564,7 +574,7 @@ void main() {
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
       final withTransit = container.read(listedCrossChartAspectsProvider);
       expect(withTransit, isNotEmpty);
@@ -586,7 +596,7 @@ void main() {
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       container
@@ -612,7 +622,7 @@ void main() {
 
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       final listed = container.read(listedCrossChartAspectsProvider);
@@ -663,8 +673,13 @@ void main() {
       // ネイタルを見ているときはトランジットを混ぜない。
       expect(container.read(selectedPointCrossChartAspectsProvider), isEmpty);
       expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
-      // ネイタル内のアスペクトは出る。
-      expect(find.textContaining('関連アスペクト'), findsOneWidget);
+      // ネイタル内のアスペクトは分析シートのアスペクトタブに出る（D-29 の補足）。
+      expect(container.read(selectedPointAspectsProvider), isNotEmpty);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('analysis-tab-アスペクト')),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(analysisTabProvider), AnalysisTab.aspects);
     });
 
     testWidgets('アスペクトが多くても要約は円の領域を圧迫しない', (tester) async {
@@ -672,6 +687,9 @@ void main() {
         tester,
         birthData: buildBirthData(),
       );
+      // 関連アスペクトの一覧つきの要約は二重円で使う（ネイタルは 1 行の要約）。
+      await tester.tap(find.text('トランジット'));
+      await tester.pumpAndSettle();
 
       // 全カテゴリ・全感受点にして関連アスペクトを最大まで増やす。
       container.read(pointDisplayFilterProvider.notifier).state =
@@ -742,7 +760,7 @@ void main() {
     await container.read(progressedChartProvider.future);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('アスペクト'));
+    await tester.tap(aspectListButton());
     await tester.pumpAndSettle();
 
     // 見出しとトグルが「トランジット」固定だと、どちらの配置を
@@ -760,7 +778,7 @@ void main() {
     final progressed = await container.read(progressedChartProvider.future);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('アスペクト'));
+    await tester.tap(aspectListButton());
     await tester.pumpAndSettle();
 
     // 行を文字で特定する（一覧は遅延生成なので最後の行が目的の行とは限らない）。
@@ -893,7 +911,15 @@ void main() {
         ChartType.natal,
       );
       await tester.pumpAndSettle();
-      expect(find.text('関連アスペクト'), findsWidgets);
+      // ネイタルは 1 行の要約（分析シートの最上段）。
+      expect(find.byType(SelectionBar), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SelectionBar),
+          matching: find.textContaining('太陽'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byTooltip('選択を解除'));
       await tester.pumpAndSettle();
@@ -1195,7 +1221,7 @@ void main() {
         birthData: buildBirthData(),
       );
 
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       // ネイタル表示なのでネイタルぶんだけ。
@@ -1212,7 +1238,7 @@ void main() {
         birthData: buildBirthData(),
       );
 
-      await tester.tap(find.text('アスペクト'));
+      await tester.tap(aspectListButton());
       await tester.pumpAndSettle();
 
       final onlyVisible = container.read(listedAspectsProvider).length;
