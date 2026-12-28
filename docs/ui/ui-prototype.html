@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出生図 | 円と分析パネル</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0c101c;color:#e7e8f1;font:14px/1.55 system-ui,sans-serif}
+main{max-width:500px;margin:auto;background:#111726;min-height:100dvh;display:flex;flex-direction:column;height:100dvh;overflow:auto}
+header,aside,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{padding:12px 16px 4px;font-size:19px}small,footer,th{font-size:12px;font-weight:400;color:#aab5cd}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;border-radius:7px;padding:7px}
+button:focus-visible,button:hover{outline:1px solid #e5c48d}
+svg{margin:auto;display:block;width:100%;height:clamp(208px,39dvh,384px);flex:none;background:radial-gradient(circle,#202e47,transparent 68%)}
+svg text{text-anchor:middle;dominant-baseline:central;font-family:"Segoe UI Symbol",sans-serif}
+svg g{cursor:pointer}aside{margin:6px 12px 12px;padding:8px 12px;border:1px solid #354159;background:#1b2437;border-radius:12px;flex-wrap:wrap}
+b,.gold,.on{color:#e5c48d}.on{background:#46423f}section{background:#1b2335;border-radius:22px 22px 0 0;flex:1;min-height:280px;display:flex;flex-direction:column}
+nav{padding:8px 10px;border-bottom:1px solid #354159;gap:1px}nav button{flex:auto;padding:9px 2px;font-size:13px}
+article{overflow:auto;padding:12px;flex:1;overscroll-behavior:contain}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #354159;padding:7px 2px}td button{padding:6px 3px}
+.matrix{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;margin:12px auto}
+.matrix>*{aspect-ratio:1;display:grid;place-items:center;background:#253148;border-radius:5px;font-size:17px;padding:0}
+.matrix .axis{background:#354159}.matrix .hit{outline:1px solid #c7a874}.matrix .on{background:#e5c48d;color:#111726}
+.bar{display:flex;flex-wrap:wrap;gap:2px;font-size:12px}.bar button{padding:7px}
+.row{width:100%;border-bottom:1px solid #354159;padding:10px 2px}
+.box{background:#111726;border-radius:10px;padding:12px;margin:8px 0}
+.cross{text-align:center;table-layout:fixed}.cross td{background:#243047;border:3px solid #1b2335;padding:6px 0}.cross button,.glyph{font-size:19px}
+footer{padding:10px 0}main.full svg{display:none}h3{font-size:14px;font-weight:500;margin:10px 0}
+</style>
+<main id="screen"><header>出生図 <small>ネイタル　／　プラシーダス</small></header>
+<svg viewBox="0 0 380 380" id="wheel" aria-label="ネイタルチャート"></svg>
+<aside id="summary"></aside><section><nav id="tabs"></nav><article id="pane"></article></section></main>
+<script>
+// 実測値は test/fixtures/reference_ephemeris.json の基準ネイタルから抽出。表示確認専用。
+const planets=[315.401469203787,239.87143787573453,333.6603411331837,319.808899795387,305.67870678366614,223.7612248422815,330.76020607472356,293.5952159569185,291.7460492020329,237.88885441947355];
+const cusps=[172.29928244377612,198.15933004913984,228.24968630044992,261.28635050163257,294.5391885412074,325.2864455912751,352.2992824437761,18.15933004913984,48.24968630044992,81.2863505016326,114.5391885412074,145.28644559127508];
+const points=[...planets,cusps[0],cusps[9]];
+const names='太陽 月 水星 金星 火星 木星 土星 天王星 海王星 冥王星 ASC MC'.split(' ');
+const glyph=[...'☉☽☿♀♂♃♄♅♆♇','ASC','MC'];
+const signs='牡羊 牡牛 双子 蟹 獅子 乙女 天秤 蠍 射手 山羊 水瓶 魚'.split(' ');
+const colors=['#ef938a','#a5c794','#e2c68b','#8db7e9'];
+const categories=['メジャー','マイナー','5H','7H','9H'];
+const definitions=[
+[[0,8,'☌','合'],[60,5,'⚹','セクスタイル'],[90,7,'□','スクエア'],[120,7,'△','トライン'],[180,8,'☍','オポジション']],
+[[30,2,'⚺','セミセクスタイル'],[45,2,'∠','セミスクエア'],[135,2,'⚼','セスキコードレート'],[150,3,'⚻','クインカンクス']],
+[[36,1.5,'D','デシル'],[72,2,'Q','クインタイル'],[108,1.5,'T','トレデシル'],[144,2,'bQ','バイクインタイル']],
+[1,2,3].map((n,i)=>[360*n/7,1,n+'S',['セプタイル','バイセプタイル','トライセプタイル'][i]]),
+[1,2,3,4].map((n,i)=>[360*n/9,1,n+'N',['ノヴァイル','バイノヴァイル','トリノヴァイル','クアドラノヴァイル'][i]])];
+const el=id=>document.getElementById(id), mod=x=>(x+360)%360, sign=x=>Math.floor(x/30);
+const house=x=>cusps.findIndex((c,i)=>mod(x-c)<mod(cusps[(i+1)%12]-c))+1;
+const degrees=x=>Math.floor(Math.round(x*60)/60)+'°'+String(Math.round(x*60)%60).padStart(2,'0')+'′';
+let tab=1, chosen=0, category=0, modern=false, full=false, pair=null;
+const btn=(label,action,cls='',aria='')=>'<button class="'+cls+'" onclick="'+action+'" '+(aria?'aria-label="'+aria+'"':'')+'>'+label+'</button>';
+const rules=()=>[4,3,2,1,0,2,3,modern?9:4,5,6,modern?7:6,modern?8:5];
+function select(i,follow=false){chosen=i;pair=null;if(follow)tab=1;render(follow)}
+function change(t){tab=t;pair=null;render(true)}
+function expand(){full=!full;el('screen').classList.toggle('full',full);render()}
+function getAspect(i,j){
+ const delta=Math.abs(points[i]-points[j]),angle=Math.min(delta,360-delta);
+ const def=definitions[category].find(([a,o])=>Math.abs(angle-a)<=o);
+ if(!def||i===j)return null;
+ const [exact,,symbol,name]=def;
+ return {i,j,angle,symbol,name,orb:Math.abs(angle-exact),color:category?'#c6aff3':({0:'#e5c48d',60:'#77c9cb',90:'#ef938a',120:'#8db7e9',180:'#e7809f'})[exact]};
+}
+function show(i,j){pair=getAspect(i,j);render(true)}
+function xy(a,r){const t=(180+cusps[0]-a)*Math.PI/180;return [190+r*Math.cos(t),190+r*Math.sin(t)]}
+function line(a,r,b,s,color,w=1){let [x,y]=xy(a,r),[u,v]=xy(b,s);return '<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+color+'" stroke-width="'+w+'"/>'}
+function label(a,r,str,c,size){let [x,y]=xy(a,r);return '<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'">'+str+'</text>'}
+function draw(){
+ let html=[171,145,137,94,76].map(r=>'<circle cx="190" cy="190" r="'+r+'" fill="none" stroke="#485672"/>').join('');
+ for(let i=0;i<360;i++)html+=line(i,137,i,i%5?140:145,'#6e7b91',.65);
+ cusps.forEach((c,i)=>{
+ html+=line(i*30,145,i*30,171,'#57647a')+label(i*30+15,158,String.fromCodePoint(9800+i)+'︎',colors[i%4],18);
+ html+=line(c,76,c,137,i%3?'#404c63':'#d1b68c')+label(c+mod(cusps[(i+1)%12]-c)/2,85,i+1,'#abb7d0',10);
+ });
+ for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
+ const a=getAspect(i,j);if(!a)continue;
+ const strong=pair?[i,j].includes(pair.i)&&[i,j].includes(pair.j):[i,j].includes(chosen);
+ html+=line(points[i],76,points[j],76,a.color+(strong?'':'52'),strong?2:1)
+ }
+ const used=[];
+ points.forEach((a,i)=>{
+ const r=i>=10?181:[120,99,131,108].find(r=>{const [x,y]=xy(a,r);return used.every(([u,v])=>Math.hypot(x-u,y-v)>20)})||112;
+ const [x,y]=xy(a,r);used.push([x,y]);
+ const active=i===chosen||(pair&&[pair.i,pair.j].includes(i));
+ if(i<10)html+=line(a,76,a,96,'#a5b3ca');
+ html+='<g tabindex="0" role="button" aria-label="'+names[i]+'" onclick="select('+i+')" onkeydown="if(event.key===\'Enter\')select('+i+')">'+
+ '<circle cx="'+x+'" cy="'+y+'" r="10" fill="'+(active?'#e5c48d':'#202d44')+'"/>'+label(a,r,glyph[i]+'︎',active?'#111726':'#f0ebdf',i<10?17:9)+'</g>'
+ });
+ el('wheel').innerHTML=html
+}
+function table(head,rows){return '<table><thead><tr>'+head.split(' ').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
+function positions(){
+ return table('天体 サイン 度数 在室',points.map((p,i)=>'<tr class="'+(chosen===i?'on':'')+'"><td>'+btn((i<10?glyph[i]+' ':'')+names[i],'select('+i+')')+'</td><td style="color:'+colors[sign(p)%4]+'">'+signs[sign(p)]+'座</td><td>'+degrees(p%30)+'</td><td>'+house(p)+'室</td></tr>'))
+}
+function aspects(){
+ let out='<div class="bar">'+categories.map((c,i)=>btn(c,'category='+i+';change(1)',i===category?'on':'')).join('')+'</div>';
+ if(pair)out+='<div class="box"><b>'+names[pair.i]+' '+pair.symbol+' '+names[pair.j]+'</b>　'+pair.name+'<br>実角度 '+degrees(pair.angle)+'　オーブ '+degrees(pair.orb)+btn('閉じる','pair=null;render()','gold')+'</div>';
+ out+='<div class="matrix">';
+ for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+ const a=getAspect(i,j),cls=[i,j].includes(chosen)?'hit':'';
+ if(j>i)out+='<span style="visibility:hidden"></span>';
+ else if(j===i)out+=btn(glyph[i],'select('+i+')',i===chosen?'on':'axis',names[i]);
+ else if(a)out+=btn('<span style="color:'+a.color+'">'+a.symbol+'</span>','show('+i+','+j+')',cls,names[i]+a.name+names[j]);
+ else out+='<span class="'+cls+'"></span>';
+ }
+ out+='</div><small>主要10天体　／　'+definitions[category].map(d=>d[2]+' '+Number(d[0].toFixed(2))+'°').join('　')+'</small>';
+ if(chosen===null)return out+'<p>対角線の天体を選択してください。</p>';
+ const list=points.map((_,j)=>getAspect(chosen,j)).filter(Boolean).sort((a,b)=>a.orb-b.orb);
+ return out+'<h3>'+names[chosen]+'の関連アスペクト　'+list.length+'件</h3>'+list.map(a=>btn('<span style="color:'+a.color+'">'+a.symbol+' '+names[a.j]+'</span><small>'+a.name+'</small><span>'+degrees(a.orb)+' ›</span>','show('+a.i+','+a.j+')','row')).join('')
+}
+function houses(){
+ return '<div class="bar">'+['伝統式','現代式'].map((v,i)=>btn(v,'modern='+Boolean(i)+';render()',Number(modern)===i?'on':'')).join('')+'</div>'+
+ table('室 カスプ 支配星 在室先 在室天体',cusps.map((c,i)=>{
+ const r=rules()[sign(c)],go='select('+r+',true)';
+ return '<tr class="'+(chosen===r?'on':'')+'"><td>'+(i+1)+'</td><td>'+signs[sign(c)]+'座<br><small>'+degrees(c%30)+'</small></td><td>'+btn(glyph[r]+' '+names[r],go)+'</td><td>'+btn('→ '+house(points[r])+'室',go,'gold')+'</td><td>'+(planets.map((p,j)=>house(p)===i+1?glyph[j]:'').join('')||'–')+'</td></tr>'
+ }))
+}
+const count=(k,m)=>points.filter(p=>sign(p)%k===m).length;
+const symbols=pred=>points.map((p,i)=>pred(sign(p))?btn(glyph[i],'select('+i+')',i===chosen?'on':'',names[i]):'').join('');
+function divisions(){
+ let out='<h3>四区分 × 三区分　<small>主要10天体 ＋ ASC・MC</small></h3><table class="cross"><tr><th style="width:12%">元素</th><th>活動</th><th>不動</th><th>柔軟</th><th style="width:10%">計</th></tr>';
+ for(let e=0;e<4;e++){
+ out+='<tr><td style="color:'+colors[e]+'">'+'火地風水'[e]+'</td>';
+ for(let m=0;m<3;m++){
+ const s=signs.findIndex((_,i)=>i%4===e&&i%3===m);
+ out+='<td><small>'+signs[s]+'座</small><br>'+(symbols(i=>i===s)||'–')+'</td>'
+ }
+ out+='<td class="gold">'+count(4,e)+'</td></tr>'
+ }
+ out+='<tr><td>計</td>'+[0,1,2].map(i=>'<td class="gold">'+count(3,i)+'</td>').join('')+'<td>'+points.length+'</td></tr></table><h3>二区分</h3>';
+ return out+[0,1].map(i=>'<div class="row"><b>'+'陽陰'[i]+' '+count(2,i)+'</b><div>'+symbols(s=>s%2===i)+'</div></div>').join('')
+}
+function render(reset=false){
+ draw();
+ const i=chosen,s=i===null?null:sign(points[i]);
+ el('summary').innerHTML=i===null?'円または表から天体を選択': '<div><b>'+(i<10?glyph[i]+' ':'')+names[i]+'</b>　'+signs[s]+'座 '+degrees(points[i]%30)+'<br><small>第'+house(points[i])+'室　・　'+'火地風水'[s%4]+'　・　'+['活動','不動','柔軟'][s%3]+'宮</small></div>'+btn('関連を見る ›','select(chosen,true)','gold')+btn('×','select(null)','','選択解除');
+ el('tabs').innerHTML=['天体','アスペクト','ハウス','区分'].map((n,k)=>btn(n,'change('+k+')',tab===k?'on':'')).join('')+btn(full?'↙':'↗','expand()','',full?'縮小':'拡大');
+ const pane=el('pane'),y=pane.scrollTop;
+ pane.innerHTML=[positions,aspects,houses,divisions][tab]()+'<footer>操作見本 · 基準ネイタル · 端末内表示</footer>';
+ pane.scrollTop=reset?0:y
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(pair){pair=null;render()}else if(full)expand();else select(null)}});
+render()
+</script></html>
