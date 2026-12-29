@@ -123,31 +123,6 @@ final aspectFilterProvider = StateProvider<AspectFilter>(
   (ref) => DisplaySettings.defaults().aspectFilter,
 );
 
-/// アスペクト一覧の絞り込み。**円の線とは別の状態。**
-///
-/// 円は読めることを優先してメジャーだけを既定にしている（D-10）が、
-/// 一覧は「絞り込んでいない素の状態」から始める（D-09 の「一覧画面では
-/// 既定で全件見られるようにすれば情報量は失われない」に対応）。
-/// 一覧でカテゴリを切り替えても円の線は変わらない。
-///
-/// 探索のための一時状態なので保存しない（`DisplaySettings` に入れていない）。
-final aspectListFilterProvider = StateProvider<AspectFilter>(
-  (ref) => AspectFilter.defaults(),
-);
-
-/// 一覧を選択中の感受点に関わるものだけへ絞るか。
-final aspectListSelectedOnlyProvider = StateProvider<bool>((ref) => false);
-
-/// 一覧を「円に表示中の感受点」だけへ絞るか。**既定で絞る。**
-///
-/// 円の感受点フィルタ（`pointDisplayFilterProvider`）は「どの点を読むか」の
-/// 表明でもあるので、円から外した点のアスペクトが一覧に並ぶと読み筋から
-/// 外れたものを数えることになる。切れば全件に戻せる（D-20）。
-///
-/// 絞るのは表示だけで、計算結果は減らない。見出しの「n / 全件」が
-/// 隠している件数を示す。
-final aspectListVisibleOnlyProvider = StateProvider<bool>((ref) => true);
-
 /// チャート上で選択中の感受点。null なら未選択。
 ///
 /// **表示制御にのみ使う。** 選択を変えても計算データは書き換わらない。
@@ -189,53 +164,6 @@ final visibleAspectsProvider = Provider<List<Aspect>>((ref) {
             visibleIds.contains(aspect.to.pointId),
       )
       .toList(growable: false);
-});
-
-/// 一覧に出すアスペクト。**カテゴリ順、その中でオーブの狭い順に並べる。**
-///
-/// 円のフィルタ（`visibleAspectsProvider`）とは独立。アスペクトの種別は
-/// 一覧側のフィルタで決まる一方、**感受点は既定で円の表示に揃える**
-/// （`aspectListVisibleOnlyProvider`、D-20）。切れば全件に戻る。
-///
-/// オーブだけで並べると、許容オーブの狭い種別（9 ハーモニックは 1.0°）が
-/// 構造的に上位を占め、許容 8° のコンジャンクションが下へ沈む。
-/// カテゴリで区切ってからオーブで並べると、カテゴリの切替と並びが一致する
-/// （docs/decisions.md の D-19）。
-///
-/// 並び順は表示上の選択であって、占星術的な強さの断定ではない。
-final listedAspectsProvider = Provider<List<Aspect>>((ref) {
-  final chart = ref.watch(natalChartProvider).valueOrNull;
-  if (chart == null) return const <Aspect>[];
-
-  var aspects = ref.watch(aspectListFilterProvider).apply(chart.aspects);
-
-  if (ref.watch(aspectListVisibleOnlyProvider)) {
-    final visibleIds = ref
-        .watch(visiblePointsProvider)
-        .map((point) => point.id)
-        .toSet();
-    aspects = aspects
-        .where(
-          (aspect) =>
-              visibleIds.contains(aspect.from.pointId) &&
-              visibleIds.contains(aspect.to.pointId),
-        )
-        .toList(growable: false);
-  }
-
-  final selected = ref.watch(selectedChartPointProvider);
-  if (selected != null && ref.watch(aspectListSelectedOnlyProvider)) {
-    aspects = aspects
-        .where((aspect) => aspect.involves(selected))
-        .toList(growable: false);
-  }
-
-  final sorted = <Aspect>[...aspects]
-    ..sort((a, b) {
-      final byCategory = a.category.priority.compareTo(b.category.priority);
-      return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
-    });
-  return List<Aspect>.unmodifiable(sorted);
 });
 
 /// 選択中の感受点に関係するアスペクト。未選択なら空。

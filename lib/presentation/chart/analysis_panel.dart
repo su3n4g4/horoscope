@@ -1,4 +1,5 @@
-/// 円の下の分析シート（`D-29`）。天体・アスペクト・ハウス・区分の 4 タブ。
+/// 円の下の分析シート（`D-29`）。選択中の 1 点の「アスペクト」「天体詳細」
+/// 「ハウス詳細」の 3 タブ。全件の比較は一覧画面に置く。
 ///
 /// 指で引き上げて高さを変える（畳む・標準・全面）。全面では円が隠れる。
 /// 見出し（つまみ・選択要約・タブ）は常に見える。
@@ -12,18 +13,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/analysis_panel_providers.dart';
 import 'analysis_common.dart';
-import 'aspect_matrix.dart';
 import 'chart_theme.dart';
-import 'house_ruler_table.dart';
-import 'planet_table.dart';
+import 'house_detail_tab.dart';
+import 'point_detail_tab.dart';
+import 'related_aspects_tab.dart';
 import 'selection_bar.dart';
-import 'sign_distribution_table.dart';
 
 const Map<AnalysisTab, String> _tabLabels = {
-  AnalysisTab.points: '天体',
   AnalysisTab.aspects: 'アスペクト',
-  AnalysisTab.houses: 'ハウス',
-  AnalysisTab.signs: '区分',
+  AnalysisTab.point: '天体詳細',
+  AnalysisTab.house: 'ハウス詳細',
 };
 
 /// 見出しの高さの目安（つまみ＋要約 2 段＋タブ列）。畳んだときのシートの高さに使う。
@@ -66,7 +65,13 @@ class AnalysisPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(analysisTabProvider);
-    final header = _HeightReporter(
+    // ハウス詳細は室が替わったら先頭から、同じ室なら位置を保つ
+    // （二重円の外側の点もネイタルの室で比べる）。
+    final house = tab == AnalysisTab.house
+        ? ref.watch(selectedPointDetailProvider)?.point.house
+        : null;
+    final pageKey = house == null ? tab.id : '${tab.id}-$house';
+    final header = HeightReporter(
       onHeight: onHeaderHeight,
       child: _SheetHeader(
         onDrag: onDragHeader,
@@ -102,19 +107,16 @@ class AnalysisPanel extends ConsumerWidget {
                     height: listHeight > 0 ? listHeight : 0,
                     // タブを替えたら先頭から表示する（前回の位置を復元しない）。
                     child: PageStorage(
-                      key: ValueKey<AnalysisTab>(tab),
+                      key: ValueKey<String>(pageKey),
                       bucket: PageStorageBucket(),
                       child: switch (tab) {
-                        AnalysisTab.points => PlanetTable(
+                        AnalysisTab.aspects => RelatedAspectsTab(
                           scrollController: scrollController,
                         ),
-                        AnalysisTab.aspects => AspectMatrixTab(
+                        AnalysisTab.point => PointDetailTab(
                           scrollController: scrollController,
                         ),
-                        AnalysisTab.houses => HouseRulerTable(
-                          scrollController: scrollController,
-                        ),
-                        AnalysisTab.signs => SignDistributionTable(
+                        AnalysisTab.house => HouseDetailTab(
                           scrollController: scrollController,
                         ),
                       },
@@ -263,26 +265,30 @@ class _TabButton extends StatelessWidget {
 }
 
 /// 子の高さを親へ知らせる。シートの段（畳む・標準）を見出しの実測で決めるため。
-class _HeightReporter extends SingleChildRenderObjectWidget {
-  const _HeightReporter({required this.onHeight, required super.child});
+class HeightReporter extends SingleChildRenderObjectWidget {
+  const HeightReporter({
+    required this.onHeight,
+    required super.child,
+    super.key,
+  });
 
   final ValueChanged<double> onHeight;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderHeightReporter(onHeight);
+      RenderHeightReporter(onHeight);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    _RenderHeightReporter renderObject,
+    RenderHeightReporter renderObject,
   ) {
     renderObject.onHeight = onHeight;
   }
 }
 
-class _RenderHeightReporter extends RenderProxyBox {
-  _RenderHeightReporter(this.onHeight);
+class RenderHeightReporter extends RenderProxyBox {
+  RenderHeightReporter(this.onHeight);
 
   ValueChanged<double> onHeight;
   double? _reported;

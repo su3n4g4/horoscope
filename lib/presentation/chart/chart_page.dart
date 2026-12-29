@@ -20,13 +20,11 @@ import '../../domain/model/chart_type.dart';
 import '../../domain/model/horoscope_chart.dart';
 import '../l10n/astrology_labels.dart';
 import '../export/export_actions.dart';
-import 'ai_export_scope_sheet.dart';
+import 'analysis_common.dart';
 import 'analysis_panel.dart';
-import 'aspect_list_sheet.dart';
 import 'chart_theme.dart';
 import 'display_filter_sheet.dart';
 import 'horoscope_wheel_painter.dart';
-import 'point_summary_sheet.dart';
 import 'target_date_controls.dart';
 
 class ChartPage extends ConsumerWidget {
@@ -135,6 +133,11 @@ class _ChartBody extends ConsumerWidget {
         : null;
     final selected = ref.watch(selectedChartPointProvider);
     final palette = WheelPalette.of(Theme.of(context));
+    // ハウス詳細を見ている間は、選択点の室を円で強調する（C-03）。
+    // 二重円でも室はネイタルのカスプで判定してある（D-22・D-24）。
+    final highlightedHouse = ref.watch(analysisTabProvider) == AnalysisTab.house
+        ? ref.watch(selectedPointDetailProvider)?.point.house
+        : null;
 
     final wheel = LayoutBuilder(
       builder: (context, constraints) {
@@ -149,6 +152,7 @@ class _ChartBody extends ConsumerWidget {
           palette: palette,
           textDirection: Directionality.of(context),
           selected: selected,
+          highlightedHouse: highlightedHouse,
           placements: placements,
         );
 
@@ -156,8 +160,9 @@ class _ChartBody extends ConsumerWidget {
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) {
             final hit = _hitTest(placements, details.localPosition);
-            // どちらの環の点かまで含めて選択する。
-            ref.read(selectedChartPointProvider.notifier).state = hit?.ref;
+            // どちらの環の点かまで含めて選択し、パネルのタブも合わせる
+            // （同室ならハウス詳細を保つ）。
+            pickPointOnWheel(ref, hit?.ref);
           },
           child: CustomPaint(
             size: Size(constraints.maxWidth, constraints.maxHeight),
@@ -167,34 +172,30 @@ class _ChartBody extends ConsumerWidget {
       },
     );
 
-    // ネイタルは円の下に分析パネルを置く（D-29）。二重円は従来どおり。
+    // 円の下に分析シートを置く（D-29）。二重円でも同じシートを使い、
+    // 上に対象日時の操作を残す。
     if (overlayType == null) {
-      return _NatalBody(wheel: wheel);
+      return _SheetBody(wheel: wheel);
     }
 
-    return Column(
-      children: <Widget>[
-        TargetDateBar(chartType: overlayType),
-        // progressed は実際に計算した日時（progressed date）も出す。
-        // どの瞬間の配置を見ているのかが分からないと読みを確かめられない。
-        if (overlayType == ChartType.progressed) const ProgressedDateNotice(),
-        if (overlayAsync.hasError)
-          OverlayErrorNotice(
-            chartType: overlayType,
-            error: overlayAsync.error!,
-          ),
-        Expanded(child: wheel),
-        if (selected != null)
-          PointSummarySheet(
-            // 選んだ点が載っているチャートを渡す。外側の点をネイタルから
-            // 引くと、同じ ID の別の瞬間の位置を出してしまう。
-            chart: selected.chartType == overlayType && outerChart != null
-                ? outerChart
-                : chart,
-            selected: selected,
-          ),
-        const _ChartActions(),
-      ],
+    // 対象日時の操作は円の上に置き、全面に引き上げたシートはそれも覆う
+    // （狭い画面・文字拡大で、日時の段が表の高さを奪わないように）。
+    return _SheetBody(
+      wheel: wheel,
+      top: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          TargetDateBar(chartType: overlayType),
+          // progressed は実際に計算した日時（progressed date）も出す。
+          // どの瞬間の配置を見ているのかが分からないと読みを確かめられない。
+          if (overlayType == ChartType.progressed) const ProgressedDateNotice(),
+          if (overlayAsync.hasError)
+            OverlayErrorNotice(
+              chartType: overlayType,
+              error: overlayAsync.error!,
+            ),
+        ],
+      ),
     );
   }
 
@@ -216,21 +217,24 @@ class _ChartBody extends ConsumerWidget {
   }
 }
 
-/// ネイタル表示。円と、引き上げられる分析シート（D-29）。
+/// 円と、引き上げられる分析シート（D-29）。ネイタルでも二重円でも使う。
 ///
 /// シートは 3 段（畳む・標準・全面）で止まる。全面では円を覆う（= 隠す）。
 /// 端末の戻る操作は、詳細のシートが開いていればそちらが先に閉じ
 /// （別ルートなので自然にそうなる）、次に全面から標準へ戻す。
-class _NatalBody extends ConsumerStatefulWidget {
-  const _NatalBody({required this.wheel});
+class _SheetBody extends ConsumerStatefulWidget {
+  const _SheetBody({required this.wheel, this.top});
 
   final Widget wheel;
 
+  /// 円の上に置く段（二重円の対象日時の操作）。標準の高さではこれと円を残す。
+  final Widget? top;
+
   @override
-  ConsumerState<_NatalBody> createState() => _NatalBodyState();
+  ConsumerState<_SheetBody> createState() => _SheetBodyState();
 }
 
-class _NatalBodyState extends ConsumerState<_NatalBody> {
+class _SheetBodyState extends ConsumerState<_SheetBody> {
   final DraggableScrollableController _sheet = DraggableScrollableController();
 
   /// 直近のレイアウトで決めた段（シートの高さの比）。
@@ -240,6 +244,14 @@ class _NatalBodyState extends ConsumerState<_NatalBody> {
 
   /// シートの見出しの実測の高さ。計測前は見積もりを使う。
   double? _headerHeight;
+
+  /// 円の上の段の実測の高さ。
+  double _topHeight = 0;
+
+  void _onTopHeight(double height) {
+    if (!mounted || (_topHeight - height).abs() < 0.5) return;
+    setState(() => _topHeight = height);
+  }
 
   /// 標準の高さで、見出しの下に最低限見せる表の高さ。
   static const double _minVisibleTable = 120.0;
@@ -305,6 +317,30 @@ class _NatalBodyState extends ConsumerState<_NatalBody> {
     _animateTo(expanded ? _midSize : 1.0);
   }
 
+  /// 円の上に段を置く。段は自然な高さで置き、残りに円を描く。
+  /// 極端に狭いとき（文字拡大など）は段だけを見せて下を切る（はみ出させない）。
+  Widget _withTop(double area) {
+    final wheelHeight = area - _topHeight;
+    return Stack(
+      children: <Widget>[
+        if (wheelHeight > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _topHeight,
+            height: wheelHeight,
+            child: widget.wheel,
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: HeightReporter(onHeight: _onTopHeight, child: widget.top!),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final expanded = ref.watch(analysisPanelExpandedProvider);
@@ -329,11 +365,12 @@ class _NatalBodyState extends ConsumerState<_NatalBody> {
                 // 畳んだ高さは見出しぶん。標準は円が正方形で収まる高さ
                 // （ただし縦の半分まで）を残した残り。
                 _minSize = (header / height).clamp(0.05, 1.0);
-                final wheelHeight = width < height * 0.5 ? width : height * 0.5;
+                final wheelHeight =
+                    (width < height * 0.5 ? width : height * 0.5) + _topHeight;
                 // 縦が小さい画面では円を縮めてでも、標準で表を数行見せる。
                 // ただし円の最小限（_minWheel）は残す。収まらなければ表を諦め、
                 // 見出しまで（引き上げれば読める）にする。
-                final room = height - header - _minWheel;
+                final room = height - header - _minWheel - _topHeight;
                 final table = room <= 0
                     ? 0.0
                     : (room < _minVisibleTable ? room : _minVisibleTable);
@@ -360,7 +397,9 @@ class _NatalBodyState extends ConsumerState<_NatalBody> {
                         right: 0,
                         top: 0,
                         height: height * (1 - _midSize),
-                        child: widget.wheel,
+                        child: widget.top == null
+                            ? widget.wheel
+                            : _withTop(height * (1 - _midSize)),
                       ),
                       DraggableScrollableSheet(
                         controller: _sheet,
@@ -472,21 +511,8 @@ class _ChartActions extends ConsumerWidget {
                 icon: const Icon(Icons.visibility_outlined),
                 label: const Text('表示'),
               ),
-              TextButton.icon(
-                onPressed: () => showAspectListSheet(context),
-                icon: const Icon(Icons.show_chart),
-                label: const Text('アスペクト'),
-              ),
+              // 出力範囲はこのメニューの中で選ぶ（入口を増やさない）。
               AiExportMenuButton(enabled: canCopy),
-              // 範囲はコピーとは別の導線にする。1 タップでコピーできる
-              // ことを崩さず、絞りたいときだけ開く。
-              IconButton(
-                tooltip: 'AI 出力の範囲',
-                icon: const Icon(Icons.tune),
-                onPressed: canCopy
-                    ? () => showAiExportScopeSheet(context)
-                    : null,
-              ),
             ],
           ),
         ),

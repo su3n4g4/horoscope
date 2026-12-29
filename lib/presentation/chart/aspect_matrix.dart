@@ -1,21 +1,17 @@
-/// 分析パネル「アスペクト」タブ。円と同じ表示条件の対角マトリクス。
+/// アスペクトの対角マトリクスと、カテゴリ切替・記号の色。
 ///
 /// - 対角線に天体、下三角にアスペクト記号。上三角は使わない領域として地を描かない
-/// - 点と線は `visiblePointsProvider` / `visibleAspectsProvider`（円と同じ）
 /// - 端点の照合は `ChartPointRef`（同じ ID の点が別チャートにもあるため）
-/// - 交点・関連一覧の行は既存の `showAspectDetailSheet` を開く。選択は変えない
+/// - 交点は既存の `showAspectDetailSheet` を開く
 ///
-/// カテゴリの切替は円の線の条件（`aspectFilterProvider`）を変える。
-/// 一覧専用のフィルタ（`aspectListFilterProvider`）と AI 出力範囲には触れない。
+/// マトリクスは一覧（全件）で使う（D-29 の役割分担）。どの点・アスペクトを
+/// 並べるか、対角線を押したら何をするかは呼び出し側が決める。
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../application/chart_providers.dart';
 import '../../domain/model/aspect.dart';
 import '../../domain/model/aspect_category.dart';
-import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/chart_type.dart';
 import '../l10n/astrology_labels.dart';
@@ -39,105 +35,82 @@ List<Aspect> _ordered(Iterable<Aspect> aspects) =>
       return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
     });
 
-class AspectMatrixTab extends ConsumerWidget {
-  const AspectMatrixTab({this.scrollController, super.key});
+/// 記号の色。カテゴリで分ける（円の線の色分けと同じ考え方）。
+Color aspectSymbolColor(Aspect aspect) => switch (aspect.category) {
+  AspectCategory.major => ChartColors.accent,
+  AspectCategory.minor => const Color(0xFF77C9CB),
+  AspectCategory.harmonic5 ||
+  AspectCategory.harmonic7 ||
+  AspectCategory.harmonic9 => const Color(0xFFC6AFF3),
+};
 
-  /// 分析シートのスクロール（シートの引き上げと連動する）。
-  final ScrollController? scrollController;
+/// カテゴリの切替（メジャー・マイナー・5・7・9 ハーモニック）。
+///
+/// どの状態を変えるかは呼び出し側が決める（チャートは円の条件、一覧は一覧だけ）。
+class AspectCategoryChips extends StatelessWidget {
+  const AspectCategoryChips({
+    required this.isSelected,
+    required this.onChanged,
+    super.key,
+  });
+
+  final bool Function(AspectCategory category) isSelected;
+  final void Function(AspectCategory category, bool enabled) onChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final points = ref.watch(visiblePointsProvider);
-    final aspects = ref.watch(visibleAspectsProvider);
-    final filter = ref.watch(aspectFilterProvider);
-
-    return ListView(
-      controller: scrollController,
-      padding: panelHorizontalPadding.copyWith(bottom: 16),
-      children: <Widget>[
-        const SizedBox(height: 8),
-        _CategoryChips(),
-        const SizedBox(height: 8),
-        if (points.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('円に表示中の天体がありません'),
-          )
-        else
-          AspectMatrix(points: points, aspects: aspects),
-        const SizedBox(height: 8),
-        _Legend(
-          types: <AspectType>[
-            for (final category in AspectCategory.values)
-              if (filter.allowsCategory(category))
-                for (final type in AspectType.inCategory(category))
-                  if (filter.allowsType(type)) type,
-          ],
-        ),
-        const _RelatedAspects(),
-      ],
-    );
-  }
-}
-
-class _CategoryChips extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final filter = ref.watch(aspectFilterProvider);
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      children: <Widget>[
-        for (final category in AspectCategory.values)
-          FilterChip(
-            label: Text(labelOfAspectCategory(category)),
-            selected: filter.allowsCategory(category),
-            showCheckmark: true,
-            selectedColor: ChartColors.selectedFill,
-            side: BorderSide(
-              color: filter.allowsCategory(category)
-                  ? ChartColors.accent
-                  : ChartColors.border,
+  Widget build(BuildContext context) {
+    // 横スクロールの 1 行にまとめ、下の行（関連・全件）に縦の幅を残す。
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (final category in AspectCategory.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                label: Text(labelOfAspectCategory(category)),
+                selected: isSelected(category),
+                showCheckmark: true,
+                selectedColor: ChartColors.selectedFill,
+                side: BorderSide(
+                  color: isSelected(category)
+                      ? ChartColors.accent
+                      : ChartColors.border,
+                ),
+                onSelected: (enabled) => onChanged(category, enabled),
+              ),
             ),
-            onSelected: (enabled) {
-              // 表示設定のシートと同じ更新のしかた（円とパネルに同じ条件）。
-              final next = <AspectCategory>[
-                for (final existing in AspectCategory.values)
-                  if (existing == category
-                      ? enabled
-                      : filter.allowsCategory(existing))
-                    existing,
-              ];
-              ref.read(aspectFilterProvider.notifier).state = filter
-                  .withCategories(next);
-            },
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 /// 対角マトリクス本体。
-class AspectMatrix extends ConsumerWidget {
-  const AspectMatrix({required this.points, required this.aspects, super.key});
+class AspectMatrix extends StatelessWidget {
+  const AspectMatrix({
+    required this.points,
+    required this.aspects,
+    required this.chartType,
+    required this.onPointTap,
+    super.key,
+  });
 
   final List<ChartPoint> points;
   final List<Aspect> aspects;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(selectedChartPointProvider);
-    final selectedIndex =
-        selected == null || selected.chartType != ChartType.natal
-        ? -1
-        : points.indexWhere((point) => point.id == selected.pointId);
+  /// [points] が載っているチャート。端点の照合に使う。
+  final ChartType chartType;
 
-    // ペアごとの候補。ネイタル内のアスペクトだけを扱う。
+  /// 対角線（天体）を押したとき。
+  final ValueChanged<ChartPoint> onPointTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // ペアごとの候補。同じチャートの中のアスペクトだけを扱う。
     final byPair = <(int, int), List<Aspect>>{};
     final indexOfRef = {
-      for (var i = 0; i < points.length; i++)
-        points[i].refIn(ChartType.natal): i,
+      for (var i = 0; i < points.length; i++) points[i].refIn(chartType): i,
     };
     for (final aspect in aspects) {
       final a = indexOfRef[aspect.from];
@@ -164,7 +137,7 @@ class AspectMatrix extends ConsumerWidget {
                       child: column == row
                           ? _DiagonalCell(
                               point: points[row],
-                              selected: row == selectedIndex,
+                              onTap: () => onPointTap(points[row]),
                             )
                           : _PairCell(
                               rowPoint: points[row],
@@ -172,9 +145,6 @@ class AspectMatrix extends ConsumerWidget {
                               candidates: _ordered(
                                 byPair[(row, column)] ?? const <Aspect>[],
                               ),
-                              highlighted:
-                                  row == selectedIndex ||
-                                  column == selectedIndex,
                             ),
                     ),
                 ],
@@ -186,40 +156,149 @@ class AspectMatrix extends ConsumerWidget {
   }
 }
 
-class _DiagonalCell extends ConsumerWidget {
-  const _DiagonalCell({required this.point, required this.selected});
+/// 二重円のマトリクス。行にネイタル、列に重ねたチャートの点を並べる。
+///
+/// 別のチャートどうしなので三角ではなく全マスを使う（同じ名前の点どうしも
+/// ペアになる。例: ネイタルの太陽とトランジットの太陽）。
+class CrossAspectMatrix extends StatelessWidget {
+  const CrossAspectMatrix({
+    required this.rowPoints,
+    required this.rowChartType,
+    required this.columnPoints,
+    required this.columnChartType,
+    required this.aspects,
+    required this.onRowPointTap,
+    required this.onColumnPointTap,
+    super.key,
+  });
 
-  final ChartPoint point;
-  final bool selected;
+  final List<ChartPoint> rowPoints;
+  final ChartType rowChartType;
+  final List<ChartPoint> columnPoints;
+  final ChartType columnChartType;
+
+  /// 2 つのチャートの間のアスペクト。向きはどちらでもよい。
+  final List<Aspect> aspects;
+
+  final ValueChanged<ChartPoint> onRowPointTap;
+  final ValueChanged<ChartPoint> onColumnPointTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final label = labelOfChartPoint(point);
+  Widget build(BuildContext context) {
+    final rowIndex = {
+      for (var i = 0; i < rowPoints.length; i++)
+        rowPoints[i].refIn(rowChartType): i,
+    };
+    final columnIndex = {
+      for (var i = 0; i < columnPoints.length; i++)
+        columnPoints[i].refIn(columnChartType): i,
+    };
+    final byPair = <(int, int), List<Aspect>>{};
+    for (final aspect in aspects) {
+      final r = rowIndex[aspect.from] ?? rowIndex[aspect.to];
+      final c = columnIndex[aspect.to] ?? columnIndex[aspect.from];
+      if (r == null || c == null) continue;
+      (byPair[(r, c)] ??= <Aspect>[]).add(aspect);
+    }
+
+    Widget gap(Widget child) => Padding(
+      padding: const EdgeInsets.only(right: _matrixGap),
+      child: child,
+    );
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // 見出し行（重ねたチャートの点）。
+          Padding(
+            padding: const EdgeInsets.only(bottom: _matrixGap),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                gap(const SizedBox.square(dimension: matrixCellSize)),
+                for (final point in columnPoints)
+                  gap(
+                    _DiagonalCell(
+                      point: point,
+                      keyPrefix: 'matrix-column',
+                      outlined: true,
+                      onTap: () => onColumnPointTap(point),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (var row = 0; row < rowPoints.length; row++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: _matrixGap),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  gap(
+                    _DiagonalCell(
+                      point: rowPoints[row],
+                      keyPrefix: 'matrix-row',
+                      onTap: () => onRowPointTap(rowPoints[row]),
+                    ),
+                  ),
+                  for (var column = 0; column < columnPoints.length; column++)
+                    gap(
+                      _PairCell(
+                        rowPoint: rowPoints[row],
+                        columnPoint: columnPoints[column],
+                        candidates: _ordered(
+                          byPair[(row, column)] ?? const <Aspect>[],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagonalCell extends StatelessWidget {
+  const _DiagonalCell({
+    required this.point,
+    required this.onTap,
+    this.keyPrefix = 'matrix-diagonal',
+    this.outlined = false,
+  });
+
+  final ChartPoint point;
+  final VoidCallback onTap;
+  final String keyPrefix;
+
+  /// 重ねたチャートの点は枠だけにして、ネイタルの点と見分ける。
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      selected: selected,
-      label: selected ? '$label（選択中）' : label,
+      label: labelOfChartPoint(point),
       excludeSemantics: true,
       child: Material(
-        color: selected ? ChartColors.accent : ChartColors.border,
+        color: outlined ? Colors.transparent : ChartColors.border,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(5),
-          side: selected
-              ? const BorderSide(color: ChartColors.text, width: 2)
+          side: outlined
+              ? const BorderSide(color: ChartColors.border)
               : BorderSide.none,
         ),
         child: InkWell(
-          key: ValueKey<String>('matrix-diagonal-${point.id}'),
+          key: ValueKey<String>('$keyPrefix-${point.id}'),
           borderRadius: BorderRadius.circular(5),
-          onTap: () => selectNatalPoint(ref, point),
+          onTap: onTap,
           child: SizedBox.square(
             dimension: matrixCellSize,
             child: Center(
-              child: PointGlyph(
-                point,
-                size: 16,
-                color: selected ? ChartColors.background : ChartColors.text,
-              ),
+              child: PointGlyph(point, size: 16, color: ChartColors.text),
             ),
           ),
         ),
@@ -233,7 +312,6 @@ class _PairCell extends StatelessWidget {
     required this.rowPoint,
     required this.columnPoint,
     required this.candidates,
-    required this.highlighted,
   });
 
   final ChartPoint rowPoint;
@@ -242,16 +320,10 @@ class _PairCell extends StatelessWidget {
   /// 主として出す順に並んだ候補。空なら不成立。
   final List<Aspect> candidates;
 
-  /// 選択中の天体の行・列。
-  final bool highlighted;
-
   @override
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(5),
-      side: highlighted
-          ? const BorderSide(color: ChartColors.accent)
-          : BorderSide.none,
     );
 
     if (candidates.isEmpty) {
@@ -288,7 +360,7 @@ class _PairCell extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: symbolFontFamily,
                       fontSize: 16,
-                      color: _aspectColor(primary),
+                      color: aspectSymbolColor(primary),
                     ),
                   ),
                 ),
@@ -312,148 +384,4 @@ class _PairCell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 記号の色。カテゴリで分ける（円の線の色分けと同じ考え方）。
-Color _aspectColor(Aspect aspect) => switch (aspect.category) {
-  AspectCategory.major => ChartColors.accent,
-  AspectCategory.minor => const Color(0xFF77C9CB),
-  AspectCategory.harmonic5 ||
-  AspectCategory.harmonic7 ||
-  AspectCategory.harmonic9 => const Color(0xFFC6AFF3),
-};
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.types});
-
-  final List<AspectType> types;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(fontSize: 12, color: ChartColors.subtext);
-    if (types.isEmpty) {
-      return Text('表示中のアスペクト種別がありません', style: style);
-    }
-    return Wrap(
-      spacing: 12,
-      runSpacing: 2,
-      children: <Widget>[
-        for (final type in types)
-          Text.rich(
-            TextSpan(
-              children: <InlineSpan>[
-                TextSpan(
-                  text: symbolOfAspectType(type),
-                  style: const TextStyle(fontFamily: symbolFontFamily),
-                ),
-                TextSpan(text: ' ${labelOfAspectType(type)}'),
-              ],
-            ),
-            style: style,
-          ),
-      ],
-    );
-  }
-}
-
-/// 選択中の天体の関連アスペクト（円と同じ表示条件）。
-class _RelatedAspects extends ConsumerWidget {
-  const _RelatedAspects();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(selectedChartPointProvider);
-    final theme = Theme.of(context);
-    final chart = ref.watch(natalChartProvider).valueOrNull;
-
-    if (selected == null || selected.chartType != ChartType.natal) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          '対角線の天体を選ぶと、その天体のアスペクトを一覧します',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: ChartColors.subtext,
-          ),
-        ),
-      );
-    }
-
-    final point = chart?.pointById(selected.pointId);
-    final related = _sortedByOrb(ref.watch(selectedPointAspectsProvider));
-    final name = point == null ? selected.pointId : labelOfChartPoint(point);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        PanelHeading('$nameのアスペクト　${related.length}件'),
-        if (related.isEmpty)
-          Text(
-            '表示中の種別・天体では成立していません',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: ChartColors.subtext,
-            ),
-          ),
-        for (final aspect in related)
-          Builder(
-            builder: (context) {
-              final counterpart = aspect.counterpartOf(selected);
-              final other = counterpart == null
-                  ? null
-                  : chart?.pointById(counterpart.pointId);
-              final otherName = other == null
-                  ? counterpart?.pointId ?? '?'
-                  : labelOfChartPoint(other);
-              return InkWell(
-                onTap: () => showAspectDetailSheet(context, aspect: aspect),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: minTapTarget),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: ChartColors.border),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Row(
-                    children: <Widget>[
-                      SizedBox(
-                        width: 28,
-                        child: Text(
-                          symbolOfAspectType(aspect.type),
-                          style: TextStyle(
-                            fontFamily: symbolFontFamily,
-                            fontSize: 16,
-                            color: _aspectColor(aspect),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          '$otherName　${labelOfAspectType(aspect.type)}',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
-                      Text(
-                        'オーブ ${degreeMinuteText(aspect.orb)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: ChartColors.subtext,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, size: 18),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
-
-  static List<Aspect> _sortedByOrb(List<Aspect> aspects) =>
-      <Aspect>[...aspects]..sort((a, b) => a.orb.compareTo(b.orb));
 }

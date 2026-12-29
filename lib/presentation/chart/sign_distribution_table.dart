@@ -1,7 +1,7 @@
-/// 分析パネル「区分」タブ。四区分×三区分と二区分（`D-31`）。
+/// 一覧「区分」タブ。四区分×三区分と二区分（`D-31`、D-32 で一覧へ移した）。
 ///
 /// 集計は**フィルタ前の計算結果**（`signDistributionProvider`）。円で非表示の
-/// 天体も数える。記号を押すと選択するが、円の表示設定は変えない。
+/// 天体も数える。記号を押すと天体の詳細を開く。円の表示設定は変えない。
 /// 件数を並べるだけで、偏りの意味づけ（解釈）は出さない。
 library;
 
@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/analysis_panel_providers.dart';
 import '../../domain/calculation/chart_analysis.dart';
 import '../../domain/model/chart_point.dart';
+import '../../domain/model/horoscope_chart.dart';
 import '../../domain/model/sign_classification.dart';
 import '../../domain/model/zodiac_sign.dart';
 import '../l10n/astrology_labels.dart';
@@ -18,14 +19,21 @@ import 'analysis_common.dart';
 import 'chart_theme.dart';
 
 class SignDistributionTable extends ConsumerWidget {
-  const SignDistributionTable({this.scrollController, super.key});
+  const SignDistributionTable({this.scrollController, this.chart, super.key});
 
-  /// 分析シートのスクロール（シートの引き上げと連動する）。
+  /// 外側のスクロールと連動させるとき。
   final ScrollController? scrollController;
+
+  /// 集計するチャート。null ならネイタル。トランジット・プログレスでは
+  /// そのチャートの天体で数える（ASC・MC が無いチャートは欠けとして出す）。
+  final HoroscopeChart? chart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final distribution = ref.watch(signDistributionProvider);
+    final target = chart;
+    final distribution = target == null
+        ? ref.watch(signDistributionProvider)
+        : SignDistribution.of(target);
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12,
@@ -41,10 +49,11 @@ class SignDistributionTable extends ConsumerWidget {
         Text('主要10天体 ＋ ASC・MC（各1点）', style: small),
         if (!distribution.isComplete) _MissingNotice(distribution),
         const SizedBox(height: 8),
-        _CrossTable(distribution: distribution),
+        _CrossTable(distribution: distribution, detailChart: target),
         PanelHeading('二区分'),
         for (final polarity in SignPolarity.values)
           _PolarityRow(
+            detailChart: target,
             polarity: polarity,
             points: distribution.pointsWithPolarity(polarity),
           ),
@@ -78,9 +87,10 @@ class _MissingNotice extends StatelessWidget {
 }
 
 class _CrossTable extends StatelessWidget {
-  const _CrossTable({required this.distribution});
+  const _CrossTable({required this.distribution, this.detailChart});
 
   final SignDistribution distribution;
+  final HoroscopeChart? detailChart;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +146,7 @@ class _CrossTable extends StatelessWidget {
                 TableCell(
                   verticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
                   child: _SignCell(
+                    detailChart: detailChart,
                     sign: ZodiacSign.values.firstWhere(
                       (s) => s.element == element && s.modality == modality,
                     ),
@@ -188,7 +199,13 @@ class _Pad extends StatelessWidget {
 
 /// サイン 1 つぶんのセル。サイン名と、そこにある点の記号。
 class _SignCell extends StatelessWidget {
-  const _SignCell({required this.sign, required this.distribution});
+  const _SignCell({
+    required this.sign,
+    required this.distribution,
+    this.detailChart,
+  });
+
+  final HoroscopeChart? detailChart;
 
   final ZodiacSign sign;
   final SignDistribution distribution;
@@ -226,7 +243,12 @@ class _SignCell extends StatelessWidget {
             Wrap(
               alignment: WrapAlignment.center,
               children: <Widget>[
-                for (final point in points) PointGlyphButton(point: point),
+                for (final point in points)
+                  PointGlyphButton(
+                    point: point,
+                    opensDetail: true,
+                    detailChart: detailChart,
+                  ),
               ],
             ),
         ],
@@ -236,7 +258,13 @@ class _SignCell extends StatelessWidget {
 }
 
 class _PolarityRow extends StatelessWidget {
-  const _PolarityRow({required this.polarity, required this.points});
+  const _PolarityRow({
+    required this.polarity,
+    required this.points,
+    this.detailChart,
+  });
+
+  final HoroscopeChart? detailChart;
 
   final SignPolarity polarity;
   final List<ChartPoint> points;
@@ -263,7 +291,12 @@ class _PolarityRow extends StatelessWidget {
           Expanded(
             child: Wrap(
               children: <Widget>[
-                for (final point in points) PointGlyphButton(point: point),
+                for (final point in points)
+                  PointGlyphButton(
+                    point: point,
+                    opensDetail: true,
+                    detailChart: detailChart,
+                  ),
               ],
             ),
           ),

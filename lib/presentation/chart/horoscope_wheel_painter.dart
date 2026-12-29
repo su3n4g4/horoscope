@@ -110,6 +110,7 @@ class HoroscopeWheelPainter extends CustomPainter {
     this.outerVisiblePoints = const <ChartPoint>[],
     this.crossChartAspects = const <Aspect>[],
     this.selected,
+    this.highlightedHouse,
     this.placements,
   });
 
@@ -136,6 +137,9 @@ class HoroscopeWheelPainter extends CustomPainter {
   /// 選択中の感受点。非 null なら関係ないアスペクトを薄くする。
   final ChartPointRef? selected;
 
+  /// 強調する室の番号（チャートのハウス詳細で見ている室）。null なら強調しない。
+  final int? highlightedHouse;
+
   /// 描画中に求めた配置の書き出し先。タップ判定に使う。
   final List<PlacedPoint>? placements;
 
@@ -152,6 +156,7 @@ class HoroscopeWheelPainter extends CustomPainter {
     placements?.clear();
 
     _paintSignRing(canvas, center, layout, ascendant);
+    _paintHouseHighlight(canvas, center, layout, ascendant);
     _paintHouses(canvas, center, layout, ascendant);
     _paintAspects(canvas, center, layout, ascendant);
     _paintPointRing(
@@ -293,6 +298,46 @@ class HoroscopeWheelPainter extends CustomPainter {
         fontSize: 10,
       );
     }
+  }
+
+  /// [highlightedHouse] の室の帯（ハウス環）を塗る。線と記号より先に描く。
+  void _paintHouseHighlight(
+    Canvas canvas,
+    Offset center,
+    WheelLayout layout,
+    double ascendant,
+  ) {
+    final house = highlightedHouse;
+    if (house == null || house < 1 || house > chart.cusps.length) return;
+    final cusp = chart.cuspOf(house);
+    final next = chart.cuspOf(house % houseCount + 1);
+    var span = next.longitude - cusp.longitude;
+    if (span <= 0) span += 360.0;
+
+    // 画面角度は黄経が増えると減る（screenAngleFor）。掃引は負の向き。
+    final start = screenAngleFor(
+      longitude: cusp.longitude,
+      ascendantLongitude: ascendant,
+    );
+    final sweep = -span * math.pi / 180.0;
+
+    final outer = Rect.fromCircle(center: center, radius: layout.houseOuter);
+    final inner = Rect.fromCircle(center: center, radius: layout.houseInner);
+    final path = Path()
+      ..arcTo(outer, start, sweep, true)
+      ..arcTo(inner, start + sweep, -sweep, false)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()..color = palette.angleLine.withValues(alpha: 0.18),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = palette.angleLine.withValues(alpha: 0.8),
+    );
   }
 
   /// ハウスの中間の画面角度。番号をハウスの真ん中へ置くために使う。
@@ -553,6 +598,7 @@ class HoroscopeWheelPainter extends CustomPainter {
         oldDelegate.outerChart != outerChart ||
         oldDelegate.outerVisiblePoints != outerVisiblePoints ||
         oldDelegate.crossChartAspects != crossChartAspects ||
-        oldDelegate.selected != selected;
+        oldDelegate.selected != selected ||
+        oldDelegate.highlightedHouse != highlightedHouse;
   }
 }

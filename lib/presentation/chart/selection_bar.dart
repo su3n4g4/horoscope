@@ -1,17 +1,18 @@
-/// ネイタル表示の選択要約（見出しと補足の 2 段）。分析シートの最上段に置く。
+/// 選択要約（見出しと補足の 2 段）。分析シートの最上段に置く。
 ///
 /// 記号・天体名・サイン・度分・室・区分・逆行と、解除の操作だけ。
 /// **関連アスペクトの一覧はここに出さない。** 分析シートのアスペクトタブに
 /// 一本化した（要約が途中で切れてスクロールになるのを避けるため。D-29 の補足）。
-/// 二重円の要約は従来の `PointSummarySheet` のまま。
+/// 二重円では外側の点も選べる。どのチャートの点かを補足に書く。
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/analysis_panel_providers.dart';
 import '../../application/chart_providers.dart';
+import '../../application/overlay_providers.dart';
 import '../../domain/model/chart_point.dart';
-import '../../domain/model/chart_type.dart';
 import '../../domain/model/sign_classification.dart';
 import '../l10n/astrology_labels.dart';
 import 'analysis_common.dart';
@@ -23,12 +24,10 @@ class SelectionBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(selectedChartPointProvider);
-    final chart = ref.watch(natalChartProvider).valueOrNull;
+    final detail = ref.watch(selectedPointDetailProvider);
     final theme = Theme.of(context);
-    final point = selected == null || selected.chartType != ChartType.natal
-        ? null
-        : chart?.pointById(selected.pointId);
+    final point = detail?.point;
+    final chart = detail?.chart;
 
     if (point == null) {
       return ConstrainedBox(
@@ -36,7 +35,7 @@ class SelectionBar extends ConsumerWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            '円または表から天体を選択',
+            '円の天体を選択してください',
             style: theme.textTheme.bodySmall?.copyWith(
               color: ChartColors.subtext,
             ),
@@ -45,19 +44,22 @@ class SelectionBar extends ConsumerWidget {
       );
     }
 
-    final visible = ref.watch(visiblePointsProvider);
+    final visible = ref.watch(visiblePointsOfTypeProvider(chart!.chartType));
     final hiddenOnWheel = !visible.any((p) => p.id == point.id);
+    // 二重円ではどちらの環の点かを先頭に書く（同じ名前の点が両方にある）。
+    final overlay = ref.watch(overlayChartTypeProvider) != null;
     final retrograde = point is MovingChartPoint && point.isRetrograde;
     final house = point.house;
     final name = labelOfChartPoint(point);
     final position =
         '${labelOfZodiacSign(point.sign)} ${degreeMinuteText(point.degreeInSign)}';
     final notes = <String>[
+      if (overlay) labelOfChartType(chart.chartType),
       if (house != null)
         labelOfHouse(
           house,
-          reference: ChartType.natal,
-          ownChartType: ChartType.natal,
+          reference: chart.houseReference,
+          ownChartType: chart.chartType,
         ),
       '${labelOfSignElement(point.sign.element)}'
           '・${labelOfSignModality(point.sign.modality)}',

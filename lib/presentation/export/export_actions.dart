@@ -14,9 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/export_providers.dart';
 import '../../application/storage_providers.dart';
 import '../../domain/storage/ai_export_repository.dart';
+import '../chart/ai_export_scope_sheet.dart';
 
 /// 出力の操作。画面の選択肢と 1 対 1 で対応させる。
-enum _AiExportAction { copy, save }
+enum _AiExportAction { copy, save, scope }
 
 /// クリップボードへ入れて、入ったことだけ伝える。
 ///
@@ -122,6 +123,8 @@ class AiExportMenuButton extends ConsumerWidget {
       onSelected: (action) => switch (action) {
         _AiExportAction.copy => copyAiExport(context, ref),
         _AiExportAction.save => saveAiExport(context, ref),
+        // 範囲は出力の操作の中で決める（円の「表示」とは別の状態のまま）。
+        _AiExportAction.scope => showAiExportScopeSheet(context),
       },
       itemBuilder: (context) => const <PopupMenuEntry<_AiExportAction>>[
         PopupMenuItem<_AiExportAction>(
@@ -131,6 +134,11 @@ class AiExportMenuButton extends ConsumerWidget {
         PopupMenuItem<_AiExportAction>(
           value: _AiExportAction.save,
           child: Text('JSON を端末に保存'),
+        ),
+        PopupMenuDivider(),
+        PopupMenuItem<_AiExportAction>(
+          value: _AiExportAction.scope,
+          child: Text('出力範囲を選ぶ'),
         ),
       ],
       child: Padding(

@@ -25,7 +25,6 @@ import 'package:horoscope/application/transit_providers.dart';
 import 'package:horoscope/core/time_zone.dart';
 import 'package:horoscope/domain/calculation/house_calculator.dart';
 import 'package:horoscope/domain/ephemeris/ephemeris_body.dart';
-import 'package:horoscope/domain/model/aspect_category.dart';
 import 'package:horoscope/domain/model/birth_data.dart';
 import 'package:horoscope/domain/model/chart_type.dart';
 import 'package:horoscope/domain/settings/aspect_filter.dart';
@@ -35,11 +34,10 @@ import 'package:horoscope/domain/settings/date_step.dart';
 import 'package:horoscope/domain/export/ai_export_scope.dart';
 import 'package:horoscope/domain/settings/point_display_filter.dart';
 import 'package:horoscope/presentation/chart/ai_export_scope_sheet.dart';
-import 'package:horoscope/presentation/chart/aspect_list_sheet.dart';
-import 'package:horoscope/presentation/chart/point_labels.dart';
+import 'package:horoscope/presentation/chart/related_aspects_tab.dart';
 import 'package:horoscope/presentation/l10n/astrology_labels.dart';
 import 'package:horoscope/presentation/chart/chart_page.dart';
-import 'package:horoscope/presentation/chart/point_summary_sheet.dart';
+import 'package:horoscope/presentation/chart/horoscope_wheel_painter.dart';
 import 'package:horoscope/presentation/chart/selection_bar.dart';
 
 import '../support/synthetic_ephemeris_gateway.dart';
@@ -163,10 +161,13 @@ class RecordingAiExportRepository implements AiExportRepository {
 /// 操作列の「アスペクト」ボタン（一覧の Bottom Sheet を開く）。
 ///
 /// ネイタル表示では分析パネルにも同じ名前のタブがあるので、ボタンに限定する。
-Finder aspectListButton() => find.ancestor(
-  of: find.text('アスペクト'),
-  matching: find.byWidgetPredicate((widget) => widget is TextButton),
-);
+/// 出力範囲のシートを開く（「AIへ出力」のメニューの中にある）。
+Future<void> openExportScope(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('AI へ出力'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('出力範囲を選ぶ'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUpAll(TimeZoneService.ensureInitialized);
@@ -525,114 +526,6 @@ void main() {
     });
   });
 
-  group('アスペクト一覧のトランジット', () {
-    testWidgets('ネイタル表示では出さない', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      // トランジットはトランジット表示で見るもの。切替も出さない。
-      expect(container.read(listedCrossChartAspectsProvider), isEmpty);
-      expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
-    });
-
-    testWidgets('トランジット表示では既定で並ぶ', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(find.text('トランジット'));
-      await tester.pumpAndSettle();
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      // 既定で含める。
-      expect(container.read(aspectListIncludeOverlayProvider), isTrue);
-      expect(container.read(listedCrossChartAspectsProvider), isNotEmpty);
-      expect(find.textContaining('トランジットとのアスペクト'), findsWidgets);
-
-      // 件数はネイタルぶんとトランジットぶんの合計。
-      final listed =
-          container.read(listedAspectsProvider).length +
-          container.read(listedCrossChartAspectsProvider).length;
-      final total =
-          (await container.read(natalChartProvider.future))!.aspects.length +
-          container.read(crossChartAspectsProvider).length;
-      expect(find.text('$listed / $total 件'), findsOneWidget);
-    });
-
-    testWidgets('切るとネイタルぶんだけになる', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(find.text('トランジット'));
-      await tester.pumpAndSettle();
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-      final withTransit = container.read(listedCrossChartAspectsProvider);
-      expect(withTransit, isNotEmpty);
-
-      await tester.tap(find.text('トランジットとのアスペクト').last);
-      await tester.pumpAndSettle();
-
-      expect(container.read(aspectListIncludeOverlayProvider), isFalse);
-      expect(container.read(listedCrossChartAspectsProvider), isEmpty);
-      // ネイタルぶんは減らない。
-      expect(container.read(listedAspectsProvider), isNotEmpty);
-    });
-
-    testWidgets('一覧のカテゴリ絞り込みはトランジットぶんにも効く', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(find.text('トランジット'));
-      await tester.pumpAndSettle();
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      container
-          .read(aspectListFilterProvider.notifier)
-          .state = AspectFilter.defaults().withCategories(<AspectCategory>[
-        AspectCategory.major,
-      ]);
-      await tester.pumpAndSettle();
-
-      expect(
-        container
-            .read(listedCrossChartAspectsProvider)
-            .every((aspect) => aspect.category == AspectCategory.major),
-        isTrue,
-      );
-    });
-
-    testWidgets('トランジットぶんもカテゴリ順・オーブ順に並ぶ（D-19）', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(find.text('トランジット'));
-      await tester.pumpAndSettle();
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      final listed = container.read(listedCrossChartAspectsProvider);
-      final priorities = listed
-          .map((aspect) => aspect.category.priority)
-          .toList();
-      expect(priorities, orderedEquals(<int>[...priorities]..sort()));
-    });
-  });
-
   group('トランジットとのアスペクト', () {
     testWidgets('トランジット表示でネイタルの天体を選ぶと出る', (tester) async {
       final container = await pumpChartPage(
@@ -687,9 +580,16 @@ void main() {
         tester,
         birthData: buildBirthData(),
       );
-      // 関連アスペクトの一覧つきの要約は二重円で使う（ネイタルは 1 行の要約）。
+      // 二重円もネイタルと同じ分析シート。関連アスペクトはシートの中に並ぶ。
       await tester.tap(find.text('トランジット'));
       await tester.pumpAndSettle();
+      Rect wheel() => tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is HoroscopeWheelPainter,
+        ),
+      );
+      final before = wheel();
 
       // 全カテゴリ・全感受点にして関連アスペクトを最大まで増やす。
       container.read(pointDisplayFilterProvider.notifier).state =
@@ -709,10 +609,9 @@ void main() {
         container.read(selectedPointAspectsProvider).length,
         greaterThan(5),
       );
-      final box = tester.getRect(find.byType(PointSummarySheet));
-      expect(box.height, lessThanOrEqualTo(PointSummarySheet.maxHeight));
-      // 円も残っている。
-      expect(find.byType(CustomPaint), findsWidgets);
+      // 選んでも円の領域は変わらない（シートは円に重なって引き上げる）。
+      expect(wheel(), before);
+      expect(find.textContaining('トランジットとのアスペクト'), findsOneWidget);
     });
 
     testWidgets('対象日時を動かすと相手も変わる', (tester) async {
@@ -752,22 +651,21 @@ void main() {
     });
   });
 
-  testWidgets('プログレス表示では見出しもプログレスになる', (tester) async {
-    final container = await pumpChartPage(tester, birthData: buildBirthData());
+  testWidgets('下の操作はどの種別でも「表示」と「AIへ出力」の 2 つ', (tester) async {
+    await pumpChartPage(tester, birthData: buildBirthData());
+    Finder button(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((widget) => widget is TextButton),
+    );
 
-    await tester.tap(find.text('プログレス'));
-    await tester.pumpAndSettle();
-    await container.read(progressedChartProvider.future);
-    await tester.pumpAndSettle();
-
-    await tester.tap(aspectListButton());
-    await tester.pumpAndSettle();
-
-    // 見出しとトグルが「トランジット」固定だと、どちらの配置を
-    // 見ているのか読み違える。
-    expect(find.textContaining('プログレスとのアスペクト'), findsWidgets);
-    expect(find.textContaining('トランジットとのアスペクト'), findsNothing);
-    expect(container.read(listedCrossChartAspectsProvider), isNotEmpty);
+    for (final type in <String>['ネイタル', 'トランジット', 'プログレス']) {
+      await tester.tap(find.text(type));
+      await tester.pumpAndSettle();
+      expect(button('表示'), findsOneWidget, reason: type);
+      expect(find.byTooltip('AI へ出力'), findsOneWidget, reason: type);
+      // アスペクト一覧シートの入口は無い（分析シートと一覧で見る）。
+      expect(button('アスペクト'), findsNothing, reason: type);
+    }
   });
 
   testWidgets('プログレスのアスペクト詳細は進行天体の位置を出す', (tester) async {
@@ -778,33 +676,36 @@ void main() {
     final progressed = await container.read(progressedChartProvider.future);
     await tester.pumpAndSettle();
 
-    await tester.tap(aspectListButton());
-    await tester.pumpAndSettle();
-
-    // 行を文字で特定する（一覧は遅延生成なので最後の行が目的の行とは限らない）。
+    // 分析シートのアスペクトタブから開く（二重円でもネイタルと同じ入口）。
     final natal = await container.read(natalChartProvider.future);
-    final cross = container.read(listedCrossChartAspectsProvider).first;
-    final title =
-        '${labelOfChartPoint(natal!.pointById(cross.from.pointId)!)}'
-        '　${labelOfAspectType(cross.type)}　'
-        'T ${labelOfChartPoint(progressed!.pointById(cross.to.pointId)!)}';
+    container.read(selectedChartPointProvider.notifier).state = natal!
+        .planetOf(EphemerisBody.sun)!
+        .refIn(ChartType.natal);
+    await tester.pumpAndSettle();
+    final cross = container.read(selectedPointCrossChartAspectsProvider);
+    expect(cross, isNotEmpty);
+    expect(find.textContaining('プログレスとのアスペクト'), findsOneWidget);
 
-    final row = find.widgetWithText(ListTile, title);
-    await tester.scrollUntilVisible(
-      row,
-      300,
-      scrollable: find
+    // 標準の高さでは行が隠れることがあるので、シートを引き上げて押す。
+    await tester.tap(find.byTooltip('表を拡大'));
+    await tester.pumpAndSettle();
+    // 先頭の行（オーブの狭い順）はプログレスとの間の 1 件目。
+    final first = ([...cross]..sort((a, b) => a.orb.compareTo(b.orb))).first;
+    await tester.tap(
+      find
           .descendant(
-            of: find.byType(AspectListSheet),
-            matching: find.byType(Scrollable),
+            of: find.byType(RelatedAspectsTab),
+            matching: find.byIcon(Icons.chevron_right),
           )
-          .last,
+          .first,
     );
-    await tester.tap(row);
     await tester.pumpAndSettle();
 
     // 相手を progressed 側から引けていれば度数が出る（引けないと「—」）。
-    final point = progressed.pointById(cross.to.pointId)!;
+    final other = first.counterpartOf(
+      first.from.chartType == ChartType.natal ? first.from : first.to,
+    )!;
+    final point = progressed!.pointById(other.pointId)!;
     expect(find.textContaining(labelOfZodiacSign(point.sign)), findsWidgets);
     expect(find.text('—'), findsNothing);
   });
@@ -1061,8 +962,7 @@ void main() {
     testWidgets('開くと円の表示とは別だと分かる', (tester) async {
       await pumpChartPage(tester, birthData: buildBirthData());
 
-      await tester.tap(find.byTooltip('AI 出力の範囲'));
-      await tester.pumpAndSettle();
+      await openExportScope(tester);
 
       expect(find.text('AI 出力の範囲'), findsWidgets);
       expect(find.textContaining('円の表示とは別の設定です'), findsOneWidget);
@@ -1071,8 +971,7 @@ void main() {
     testWidgets('いまの出力サイズが出る', (tester) async {
       await pumpChartPage(tester, birthData: buildBirthData());
 
-      await tester.tap(find.byTooltip('AI 出力の範囲'));
-      await tester.pumpAndSettle();
+      await openExportScope(tester);
 
       // 絞った効果が分かるように文字数を出す。
       expect(find.textContaining('いまの出力'), findsOneWidget);
@@ -1084,8 +983,7 @@ void main() {
         birthData: buildBirthData(),
       );
 
-      await tester.tap(find.byTooltip('AI 出力の範囲'));
-      await tester.pumpAndSettle();
+      await openExportScope(tester);
       final before = container.read(aiExportJsonBuilderProvider)()!.length;
 
       // 件数に最も効くのはここ。シートの下の方にあるので送り出す。
@@ -1125,8 +1023,7 @@ void main() {
       final visibleBefore = container.read(visiblePointsProvider).length;
       final aspectsBefore = container.read(visibleAspectsProvider).length;
 
-      await tester.tap(find.byTooltip('AI 出力の範囲'));
-      await tester.pumpAndSettle();
+      await openExportScope(tester);
       await tester.tap(find.widgetWithText(SwitchListTile, '主要 10 天体'));
       await tester.pumpAndSettle();
 
@@ -1150,7 +1047,7 @@ void main() {
 
       await tester.tap(find.text('表示'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SwitchListTile, '主要 10 天体'));
+      await tester.tap(find.widgetWithText(FilterChip, '主要 10 天体'));
       await tester.pumpAndSettle();
 
       // 逆向きも独立している。
@@ -1173,8 +1070,7 @@ void main() {
         aspects: AspectFilter.defaults(),
       );
 
-      await tester.tap(find.byTooltip('AI 出力の範囲'));
-      await tester.pumpAndSettle();
+      await openExportScope(tester);
       await tester.tap(find.text('全件に戻す'));
       await tester.pumpAndSettle();
 
@@ -1211,48 +1107,6 @@ void main() {
         (await container.read(natalChartProvider.future))!.points.length,
         calculated,
       );
-    });
-  });
-
-  group('アスペクト一覧の Bottom Sheet', () {
-    testWidgets('開くと件数と行が出る', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      // ネイタル表示なのでネイタルぶんだけ。
-      final listed = container.read(listedAspectsProvider).length;
-      final total = (await container.read(
-        natalChartProvider.future,
-      ))!.aspects.length;
-      expect(find.text('$listed / $total 件'), findsOneWidget);
-    });
-
-    testWidgets('「円に表示中の天体だけ」を切ると件数が増える（D-20）', (tester) async {
-      final container = await pumpChartPage(
-        tester,
-        birthData: buildBirthData(),
-      );
-
-      await tester.tap(aspectListButton());
-      await tester.pumpAndSettle();
-
-      final onlyVisible = container.read(listedAspectsProvider).length;
-      final visiblePoints = container.read(visiblePointsProvider);
-
-      await tester.tap(find.text('円に表示中の天体だけ'));
-      await tester.pumpAndSettle();
-
-      expect(
-        container.read(listedAspectsProvider).length,
-        greaterThan(onlyVisible),
-      );
-      // 一覧の絞り込みは円に影響しない。
-      expect(container.read(visiblePointsProvider), visiblePoints);
     });
   });
 }
