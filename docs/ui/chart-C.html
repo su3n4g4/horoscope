@@ -37,6 +37,26 @@ aside{position:absolute;inset:0;background:#070c18a8;display:flex;align-items:en
 .rulerBlock .cats button{min-height:29px}
 .members .houseTitle{font-size:14px;display:flex;justify-content:space-between;align-items:center;padding:7px 0}
 #sheet .scroll:has(.members){padding:0 10px 18px}
+
+:root{color-scheme:dark}
+#sheet .sum{margin:0 10px 4px;padding:4px 10px;min-height:50px;flex:none;white-space:normal}
+.sum div{flex:1}.sum small{display:block;margin-top:1px}
+#sheet .sum button{height:40px}
+.prefs h3{font-weight:600;color:var(--g);margin:20px 2px 8px}
+.prefs .row{min-height:52px}
+.prefs .card{padding:4px 10px;background:var(--bg);border-radius:14px}
+.prefs .card>:last-child{border:0}
+.prefs p{line-height:1.7}
+input,select{background:var(--bg);color:inherit;border:1px solid var(--l);border-radius:8px;padding:8px;font:inherit;max-width:100%;min-width:0}
+.field{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px;margin:12px 0;font-size:13px}
+.primary{display:block;width:100%;background:var(--g);color:var(--bg);border-radius:10px;padding:11px;margin:12px auto;font-weight:bold}
+.primary:hover{background:#f2d9ab}
+.clock{display:flex;align-items:center;justify-content:space-around;gap:3px;font-size:12px;margin:2px 8px}
+.clock button{min-height:35px;padding:0 5px;color:var(--g)}
+.clock button:nth-child(2){color:inherit}
+.legal{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 sans-serif;color:var(--m)}
+article summary{padding:12px 0;cursor:pointer}
+.tools button{font-size:11px}
 </style><main><header></header><div id="mode"></div><div id="stage"></div><div class="tools"></div><nav></nav><aside onclick="if(event.target===this)closeBox()"></aside></main>
 <script>
 const v='C',A=v==='A',B=v==='B',C=v==='C',q=s=>document.querySelector(s),range=n=>Array.from({length:n},(_,i)=>i),join=(a,f)=>a.map(f).join(''),btn=(t,a,c='')=>'<button class="'+c+'" onclick="'+a+'">'+t+'</button>',bar=(items,x,fn,c='tabs')=>'<div class="bar '+c+'">'+join(items,(t,i)=>btn(t,fn+'('+i+')',i===x?'on':''))+'</div>',line=(a,b)=>'<div class="line">'+a+'<span>'+b+'</span></div>',row=(a,b,fn)=>btn(a+'<em>'+b+'</em>',fn,'row')
@@ -53,13 +73,13 @@ function data(){
  points=[15,5,22,28,106,255,195,87,285,225,166].map((x,i)=>x+(i+1)/100)
  if(mode)points=points.concat(points.map((x,i)=>(x+(mode===1?60:30)+i%3)%360))
  total=range(points.length);shown=total.filter(i=>!hidden.has(num(i)));allPairs=[]
- for(let i of total)for(let j of total)if(j>i&&(!mode||i<11&&j>=11)){
+ for(let i of total)for(let j of total)if(j>i&&i<11){
  let delta=Math.abs(pt(i)-pt(j)),angle=Math.min(delta,360-delta)
  definitions.forEach((defs,k)=>{let def=defs.find(([a,o])=>Math.abs(angle-a)<=o);if(def){let [exact,,symbol,title]=def;allPairs.push({i,j,angle,exact,symbol,title,cat:Math.min(2,k),orb:Math.abs(angle-exact),id:allPairs.length})}})
  }
  allPairs.sort((a,b)=>a.orb-b.orb)
 }
-const pairs=(all=false)=>allPairs.filter(p=>p.cat===cat&&(all||[p.i,p.j].every(i=>shown.includes(i)))),involves=(p,i)=>p.i===i||p.j===i
+const pairs=(all=false)=>allPairs.filter(p=>(!mode||p.j>=11)&&p.cat===cat&&(all||[p.i,p.j].every(i=>shown.includes(i)))),involves=(p,i)=>p.i===i||p.j===i
 // Spread only the labels. Leaders point to the original longitudes.
 function labelAngles(){
  let angles={}
@@ -92,17 +112,20 @@ function wheel(){
   s+=ln(angles[i],r(i),pt(i),radius,color(i),.9)+'<circle cx="'+x+'" cy="'+y+'" r="2" fill="'+color(i)+'"/>'
  }
  for(let i of shown){let [x,y]=xy(angles[i],r(i)),h=i===sel;s+='<g role="button" tabindex="0" aria-label="'+name(i)+'" onclick="pick('+i+')" onkeydown="if(event.key===\'Enter\')pick('+i+')"><circle cx="'+x+'" cy="'+y+'" r="18" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="15" fill="'+(h?'#E5C48D':'#19243a')+'" stroke="'+(h?'#fff2c8':'#40516d')+'"/>'+txt(angles[i],r(i),glyph[num(i)],h?'#111726':color(i),21,'symbol')+'</g>'}
- return '<div class="sky"><svg id="wheel" viewBox="0 0 360 360">'+s+'</svg></div><div class="sum">'+(sel===null?'円の天体を選択':label(sel)+' '+pos(sel)+' '+house(sel)+'室 <small>'+'火地風水'[sg(sel)%4]+'・'+['活動','不動','柔軟'][sg(sel)%3]+'</small>'+btn('×','sel=null;render()'))+'</div>'
+ return '<div class="sky"><svg id="wheel" viewBox="0 0 360 360">'+s+'</svg></div>'
+}
+function summaryRow(){
+ return '<div class="sum">'+(sel===null?'円の天体を選択してください':icon(sel)+'<div>'+name(sel)+'　'+pos(sel)+'<small>第'+house(sel)+'室　'+'火地風水'[sg(sel)%4]+'・'+['活動','不動','柔軟'][sg(sel)%3]+(speed(sel)<0?'　逆行':'')+'</small></div>'+btn('×','sel=null;render()'))+'</div>'
 }
 function matrix(ids,ps){
  if(mode)return ''
- return '<table class="matrix">'+join(ids,(i,k)=>'<tr>'+join(ids.slice(0,k+1),j=>{let p=ps.find(a=>involves(a,i)&&involves(a,j));return '<td class="'+([i,j].includes(sel)?'hit':'')+'">'+(i===j?btn(icon(i),'pick('+i+')'):p?btn('<i>'+p.symbol+'</i>','detail('+p.id+')'):'')+'</td>'})+'</tr>')+'</table>'
+ return '<table class="matrix">'+join(ids,(i,k)=>'<tr>'+join(ids.slice(0,k+1),j=>{let p=ps.find(a=>involves(a,i)&&involves(a,j));return '<td class="'+([i,j].includes(sel)?'hit':'')+'">'+(i===j?btn(icon(i),'point('+i+')'):p?btn('<i>'+p.symbol+'</i>','detail('+p.id+')'):'')+'</td>'})+'</tr>')+'</table>'
 }
 function rel(full=false,only=false,grid=false){
- let ps=pairs(full),focus=only&&sel!==null,rows=ps.filter(p=>!focus||involves(p,sel))
+ let ps=full?allPairs.filter(p=>p.cat===listCat&&(!mode||p.j>=11)):pairs(false),focus=only&&sel!==null,rows=ps.filter(p=>!focus||involves(p,sel))
  return line((focus?name(sel)+' の関連':mode?'ネイタルとの関係':'全ペア')+' ・ '+rows.length+'件',grid&&!mode?btn(matrixOpen?'行で見る':'マトリクス','matrixOpen=!matrixOpen;render()'):'<small>オーブ順</small>')+
- (grid&&matrixOpen&&!mode?matrix(full?total:shown,ps):'')+
- (join(rows,p=>row((focus?label(p.i===sel?p.j:p.i):'<span>'+name(p.i)+' × '+name(p.j)+'</span>')+'<span><i class="gold">'+p.symbol+'</i>'+p.title+'</span>',dms(p.orb,full),'detail('+p.id+')'))||'<div class="empty">該当するペアはありません</div>')
+ (grid&&matrixOpen&&!mode?matrix(full?total:shown,ps):
+ (join(rows,p=>row((focus?label(p.i===sel?p.j:p.i):'<span>'+name(p.i)+' × '+name(p.j)+'</span>')+'<span><i class="gold">'+p.symbol+'</i>'+p.title+'</span>',dms(p.orb,full),'detail('+p.id+')'))||'<div class="empty">該当するペアはありません</div>'))
 }
 function positionRows(full){return line(full?'全計算点 ・ '+total.length+'件':'円の表示対象','<small>'+(full?'黄経 ／ 速度（°/日）':'サイン ／ 在室')+'</small>')+join(full?total:shown,i=>row(label(i)+'<div>'+pos(i,full)+(full?'<br><small>'+pt(i).toFixed(4)+'°　'+speed(i)+'°/日 '+(speed(i)<0?'逆行':'')+'</small>':'')+'</div>',house(i)+'室',full?'point('+i+')':'pick('+i+')'))}
 const rulers=()=>[4,3,2,1,0,2,3,modern?9:4,5,6,modern?7:6,modern?8:5]
@@ -116,11 +139,13 @@ function houseMembers(k,base,full){
  let room='第'+(k+1)+'室'
  let title=full?line('カスプ '+signs[k]+'座 '+dms(0,true),'<small>黄経 '+(30*k).toFixed(4)+'°</small>'):
  '<div class="houseTitle"><strong>'+name(sel)+'の在室ハウス　<b>'+room+'</b></strong><small>カスプ '+signs[k]+'座 '+dms(0)+'</small></div>'
- return '<div class="members">'+title+
+ let details=full?
+ row('支配星　'+label(r),'第'+house(r)+'室',visit(r))+line('在室天体','<small>黄経順</small>'):
  '<div class="rulerBlock">'+line(room+'の支配星',icon(r)+' '+name(r))+
- (full?'':bar(['伝統式','現代式'],modern,'rule','cats'))+
+ bar(['伝統式','現代式'],modern,'rule','cats')+
  row(name(r)+'の在室ハウス','第'+house(r)+'室',visit(r))+'</div>'+
- line(room+'にいる天体（'+ids.length+'）','<small>黄経順</small>')+
+ line(room+'にいる天体（'+ids.length+'）','<small>黄経順</small>')
+ return '<div class="members">'+title+details+
  (join(ids,i=>row(label(i),pos(i,full)+(hidden.has(num(i))?'　円で非表示':i===sel?'　選択中':''),visit(i)).replace('class="row"',i===sel?'class="row hit"':'class="row"'))||'<div class="empty">在室天体なし</div>')+'</div>'
 }
 function houses(full,analysis,one=false){
@@ -129,7 +154,7 @@ function houses(full,analysis,one=false){
  let base=mode?11:0
  return controls+join(range(12),k=>{
   let open=k===expandedHouse,ids=occupants(k,base),r=base+rulers()[k]
-  return '<button class="houseHead" id="house'+k+'" aria-expanded="'+open+'" onclick="expandHouse('+k+')"><strong>第'+(k+1)+'室</strong><div>'+signs[k]+'座 '+dms(0)+'<br><small>支配星　'+names[num(r)]+'</small></div><small>在室 '+ids.length+'天体</small><i>'+(open?'−':'+')+'</i></button>'+(open?houseMembers(k,base,true):'')
+  return '<button class="houseHead" id="house'+k+'" aria-expanded="'+open+'" onclick="expandHouse('+k+')"><strong>第'+(k+1)+'室</strong><div>'+signs[k]+'座 '+dms(0)+'<br><small>支配星 '+names[num(r)]+' → '+house(r)+'室</small></div><small>在室 '+ids.length+'天体</small><i>'+(open?'−':'+')+'</i></button>'+(open?houseMembers(k,base,true):'')
  })
 }
 function expandHouse(k){
@@ -148,21 +173,81 @@ function dist(){
  return line('主要10天体 ＋ ASC・MC','陽 '+yang+'　陰 '+(12-yang))+'<table><tr><th></th><th>活動</th><th>不動</th><th>柔軟</th><th>計</th></tr>'+join(range(4),i=>'<tr><th style="color:'+colors[i]+'">'+'火地風水'[i]+'</th>'+join(range(3),j=>'<td>'+join(s,(k,n)=>k%4===i&&k%3===j?symbols[n]:'')+'</td>')+'<td>'+s.filter(k=>k%4===i).length+'</td></tr>')+'</table>'
 }
 function info(i){return line(label(i),pos(i,true))+line('黄経',pt(i).toFixed(4)+'°')+line('黄経速度',speed(i)+'°/日　'+(speed(i)<0?'逆行':'順行'))+line('在室',house(i)+'室')}
-const categories=()=>bar(cats,cat,'category','cats')
+const categories=()=>bar(cats,page===1?listCat:cat,'category','cats')
+let listCat=0,showAll=false,showCross=true
+const towns=[['東京','35.68','139.69'],['京都','35.01','135.77'],['札幌','43.06','141.35']]
+let birth={day:'2000-01-01',time:'12:00',town:0,lat:towns[0][1],lon:towns[0][2]}
+function settingsView(){
+ let b=birth
+ return '<section class="page"><div class="scroll prefs"><h3>出生情報</h3><div class="card">'+
+ row('出生日時',b.day.replaceAll('-','/')+'　'+b.time,'editBirth()')+
+ row('出生地',towns[b.town][0]+'　'+b.lat+' / '+b.lon,'editBirth()')+
+ line('タイムゾーン','Asia/Tokyo')+'</div><h3>表示設定</h3><div class="card">'+
+ row('円の表示フィルタ',(11-hidden.size)+'天体 ・ '+cats[cat],'filterBox()')+'</div><h3>アプリ情報</h3><div class="card">'+
+ row('計算エンジン','詳細','engineBox()')+row('同梱データとライセンス','','licenses()')+
+ '</div><p class="muted">操作見本では架空の配置を使用します。変更はこのページを閉じるまで有効です。</p></div></section>'
+}
+function field(t,id,type,value,extra=''){
+ return '<label class="field">'+t+'<input required id="'+id+'" type="'+type+'" value="'+value+'" '+extra+'></label>'
+}
+function editBirth(){
+ let b=birth
+ box('出生情報','<form onsubmit="saveBirth();return false">'+field('生年月日','birthDay','date',b.day)+field('出生時刻','birthTime','time',b.time)+
+ '<label class="field">出生地<select id="town" onchange="locateTown(this.selectedIndex)">'+join(towns,(a,i)=>'<option '+(i===b.town?'selected':'')+'>'+a[0]+'</option>')+'</select></label>'+
+ field('緯度','lat','number',b.lat,'step="any" min="-90" max="90"')+field('経度','lon','number',b.lon,'step="any" min="-180" max="180"')+
+ line('タイムゾーン','Asia/Tokyo')+'<p class="muted">国内3地点での操作例です。実際の個人情報は入力しないでください。天体位置は固定です。</p><button class="primary">この見本に反映</button></form>')
+}
+function locateTown(i){q('#lat').value=towns[i][1];q('#lon').value=towns[i][2]}
+function saveBirth(){
+ birth={day:q('#birthDay').value,time:q('#birthTime').value,town:q('#town').selectedIndex,lat:Number(q('#lat').value),lon:Number(q('#lon').value)}
+ closeBox();render()
+}
+function engineBox(){box('計算エンジン',line('アプリで使用','Swiss Ephemeris')+line('状態','操作見本では未接続')+'<p class="muted">実際のアプリではバージョンと天体暦ファイルも表示します。</p>')}
+const notices=["places.json のデータについて\n================================\n\n出どころ: GeoNames geographical database\n  https://www.geonames.org/\n\nライセンス: Creative Commons Attribution 4.0 International (CC BY 4.0)\n  https://creativecommons.org/licenses/by/4.0/\n  法的条文: https://creativecommons.org/licenses/by/4.0/legalcode\n\n使用したファイル（https://download.geonames.org/export/dump/ より取得）:\n\n  cities15000.txt          人口 15,000 以上の都市\n  admin1CodesASCII.txt     第 1 行政区画の名前\n  countryInfo.txt          国名\n  alternatenames/JP.zip    日本の地名の日本語表記\n\n加えた変更（CC BY 4.0 は改変を認めており、改変した旨の表示を求めている）:\n\n  - 収録範囲を絞った。日本は都道府県庁所在地と人口 200,000 以上、\n    海外は人口 300,000 以上および各国の首都\n  - 必要な列だけを残した（地名・日本語表記・第 1 行政区画・国・\n    緯度・経度・タイムゾーン）\n  - 緯度・経度を小数 4 桁へ丸めた\n  - 日本語表記を 1 件だけ選んで付けた。日本の地名は言語タグが `ja` の\n    別名から、海外の地名はカタカナまたはひらがなを含む別名から\n  - JSON へ変換した\n\n変換手順は tool/build_place_dataset.dart に書いてある。\n","Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttps://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded, \nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"]
+function licenses(){
+ box('同梱データとライセンス',join(['GeoNames（CC BY 4.0・改変あり）','Noto Sans Symbols（OFL 1.1）'],(t,i)=>'<details><summary>'+t+'</summary><pre class="legal" id="notice'+i+'"></pre></details>')+'<p class="muted">アプリ本体では依存パッケージのライセンスも表示します。</p>')
+ notices.forEach((s,i)=>q('#notice'+i).textContent=s)
+}
+function aspectSheet(){
+ let ps=allPairs.filter(p=>(showAll||[p.i,p.j].every(i=>shown.includes(i)))&&(mode&&showCross?p.j>=11:p.j<11))
+ box('アスペクト一覧',bar(['円に表示中','全件'],+showAll,'viewScope','cats')+(mode?bar(['ネイタル内','二重円の相互'],+showCross,'crossScope','cats'):'')+
+ line('全カテゴリ','計 '+ps.length+'件')+join(ps,p=>row(name(p.i)+' × '+name(p.j),p.symbol+' '+p.title+' '+dms(p.orb),'fromSheet('+p.id+')')))
+}
+function viewScope(i){showAll=!!i;aspectSheet()}
+function crossScope(i){showCross=!!i;aspectSheet()}
+function fromSheet(id){let y=q('article').scrollTop;detail(id);q('article button').textContent='一覧に戻る';q('article button').onclick=()=>{aspectSheet();q('article').scrollTop=y}}
+function nowTokyo(){
+ let parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date())
+ let a=Object.fromEntries(parts.map(p=>[p.type,p.value]))
+ return a.year+'-'+a.month+'-'+a.day+'T'+a.hour+':'+a.minute
+}
+let target=nowTokyo()
+function clockBar(){
+ let t=target.replace('T',' ').replaceAll('-','/')+' JST',unit=mode===1?'日':'年'
+ return '<div class="clock">'+(page===1?t:btn('−1'+unit,'shiftTarget(-1)')+btn(t,'editTarget()')+btn('+1'+unit,'shiftTarget(1)')+btn('現在へ','resetTarget()'))+'</div>'
+}
+function resetTarget(){target=nowTokyo();render()}
+function editTarget(){box('対象日時',field('日本時間','targetDate','datetime-local',target)+'<p class="muted">トランジットとプログレスで共有します。見本の天体位置は固定です。</p>'+btn('日時を変更','applyTarget()','primary'))}
+function applyTarget(){let x=q('#targetDate');if(x.reportValidity()){target=x.value;closeBox();render()}}
+function shiftTarget(n){
+ let [y,m,d]=target.slice(0,10).split('-').map(Number)
+ let date=mode===1?new Date(Date.UTC(y,m-1,d+n)):new Date(Date.UTC(y+n,m-1,Math.min(d,new Date(Date.UTC(y+n,m,0)).getUTCDate())))
+ target=date.toISOString().slice(0,10)+target.slice(10);render()
+}
 function body(){
- if(page===2)return '<section class="page"><div class="scroll"><h3>設定</h3>'+line('支配星の方式','')+bar(['伝統式','現代式'],modern,'rule','cats')+row('円の表示フィルタ',11-hidden.size+'天体','filterBox()')+row('出力範囲',scope?'円に表示中':'全件','scopeBox()')+'<p class="muted">架空データを使った操作見本です。設定はこのページを開いている間だけ保持します。</p></div></section>'
+ if(page===2)return settingsView()
  if(page===1&&!B){
  let tabs=C?['天体','アスペクト','ハウス','区分']:['天体','アスペクト','ハウス']
  return '<section class="page"><div style="padding:0 14px">'+line(C?'チャート全体':'精密データ','<small>非表示の天体を含む全件</small>')+'</div>'+bar(tabs,list,'setList')+(list===1?categories():'')+'<div class="scroll">'+[()=>positionRows(true),()=>rel(true,false,C),()=>houses(true,C),dist][list]()+'</div></section>'
  }
  let full=B&&level===2, tabs=A?['関連・相関表','支配星','区分']:B?['アスペクト','天体','ハウス','区分']:['アスペクト','天体詳細','ハウス詳細'],title=A?'円に表示中':B?(full?'全件・精密値':'円に表示中'):sel===null?'未選択':name(sel)+' の詳細'
  let content=C&&sel===null?'<div class="empty">円の天体を選択してください</div>':(A?[()=>rel(false,true,true),()=>houses(false,true),dist]:B?[()=>rel(full,!full,true),()=>positionRows(full),()=>houses(full,true),dist]:[()=>rel(false,true),()=>info(sel),()=>houses(false,true,true)])[tab]()
- return wheel()+'<section id="sheet"><button class="handle"><strong>'+title+'</strong>'+(level===2?'縮小 ﹀':'引き上げ ︿')+'</button>'+bar(tabs,tab,'setTab')+(tab===0?categories():'')+'<div class="scroll">'+content+'</div></section>'
+ return wheel()+'<section id="sheet"><button class="handle"><strong>'+title+'</strong>'+(level===2?'縮小 ﹀':'引き上げ ︿')+'</button>'+summaryRow()+bar(tabs,tab,'setTab')+(tab===0?categories():'')+'<div class="scroll">'+content+'</div></section>'
 }
 function size(){
  let sheet=q('#sheet');if(!sheet)return
- let h=q('#stage').clientHeight,w=Math.min(340,Math.max(202,h-(tab===2?341:266)));q('#stage').style.setProperty('--wheel',(level===0?Math.min(h-85,360):w)+'px')
- sheet.style.height=[36,h-w-46,h-4][level]+'px'
+ let h=q('#stage').clientHeight,w=Math.min(340,Math.max(146,h-(tab===2?360:290)));q('#stage').style.setProperty('--wheel',(level===0?Math.min(h-94,360):w)+'px')
+ sheet.style.height=[90,h-w-4,h-4][level]+'px'
 }
 function height(l){level=l;if(B)page=l===2?1:0;render()}
 function drag(){
@@ -176,8 +261,8 @@ function drag(){
 function render(){
  data()
  q('header').innerHTML='<strong><b>'+v+'</b>天体フォーカス</strong><span class="badge">架空データ'+(mode?'　内 N ／ 外 '+(mode===1?'T':'P'):'')+'</span>'
- q('#mode').innerHTML=page===2?'':bar(modes,mode,'switchMode','seg')
- q('.tools').innerHTML=page===2?'':btn('表示フィルタ','filterBox()')+btn('出力範囲','scopeBox()')+btn('AIへ出力 ↗','exportBox()','gold')
+ q('#mode').innerHTML=page===2?'':bar(modes,mode,'switchMode','seg')+(mode?clockBar():'')
+ q('.tools').innerHTML=page!==0?'':btn('表示','filterBox()')+btn('アスペクト','aspectSheet()')+btn('出力範囲','scopeBox()')+btn('AIへ出力 ↗','exportBox()','gold')
  let icons=['<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/>','<path d="M4 6h2m3 0h11M4 12h2m3 0h11M4 18h2m3 0h11"/>','<circle cx="12" cy="12" r="4"/><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/>']
  q('nav').innerHTML=join(navs,(t,i)=>btn('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">'+icons[i]+'</svg>'+t,'go('+i+')',page===i?'on':''))
  q('#stage').innerHTML=body();size();drag()
@@ -186,16 +271,17 @@ function go(i){page=i;level=B&&i===1?2:1;render()}
 function pick(i){if(page===0&&tab===2&&sel!==null&&sg(i)===sg(sel))return followHouse(i);if(hidden.has(num(i)))return point(i);sel=i;tab=0;matrixOpen=false;go(0)}
 function setList(i){list=i;render()}
 function setTab(i){tab=i;render()}
-function category(i){cat=i;render()}
-function switchMode(i){mode=i;expandedHouse=[0,2,1][i];if(sel!==null)sel=num(sel);render()}
+function category(i){if(page===1)listCat=i;else cat=i;render()}
+function switchMode(i){mode=i;expandedHouse=[0,2,1][i];sel=null;tab=0;render()}
 function rule(i){let y=q('.scroll').scrollTop;modern=i;render();q('.scroll').scrollTop=y}
 function box(t,s){q('aside').innerHTML='<article role="dialog">'+line('<strong>'+t+'</strong>',btn('閉じる ×','closeBox()'))+s+'</article>'}
 function closeBox(){q('aside').innerHTML=''}
 function detail(id){let p=allPairs.find(a=>a.id===id);box('アスペクト詳細',line(label(p.i),label(p.j))+line(pos(p.i,true),pos(p.j,true))+line(cats[p.cat],p.symbol+' '+p.title)+line('基準角',+p.exact.toFixed(5)+'°')+line('実角度',dms(p.angle,true))+line('オーブ',dms(p.orb,true)))}
 function point(i){box('天体の詳細',info(i)+(hidden.has(num(i))?'<p>円では非表示</p>':row('円で関連を見る','','closeBox();pick('+i+')')))}
 
-function filterBox(){box('円の表示フィルタ',join(names,(t,i)=>row(icon(i)+t,hidden.has(i)?'非表示':'✓ 表示','toggle('+i+')')))}
-function toggle(i){hidden.has(i)?hidden.delete(i):hidden.add(i);if(sel!==null&&hidden.has(num(sel)))sel=null;render();filterBox()}
+function filterBox(){box('円の表示フィルタ',bar(cats,cat,'filterCategory','cats')+join(names,(t,i)=>row(icon(i)+t,hidden.has(i)?'非表示':'✓ 表示','toggle('+i+')')))}
+function filterCategory(i){cat=i;render();filterBox()}
+function toggle(i){hidden.has(i)?hidden.delete(i):hidden.add(i);if(sel!==null&&hidden.has(num(sel)))sel=null;let y=q('article').scrollTop;render();filterBox();q('article').scrollTop=y}
 function scopeBox(){box('出力範囲',bar(['全件','円に表示中'],scope,'setScope','cats'))}
 function setScope(i){scope=i;closeBox();render()}
 function exportBox(){let ids=scope?shown:total;box('AIへ出力','<p>架空データの簡易 JSON ・ '+ids.length+'点</p><textarea readonly></textarea>'+row('JSONをコピー','','copyJson()'));q('textarea').value=JSON.stringify({demo:true,mode:['natal','transit','progressed'][mode],points:ids.map(i=>({id:i,longitude:pt(i),speed:speed(i),house:house(i)})),aspects:allPairs.filter(p=>ids.includes(p.i)&&ids.includes(p.j)).map(({i,j,angle,exact,orb})=>({i,j,angle,exact,orb}))},null,2)}
