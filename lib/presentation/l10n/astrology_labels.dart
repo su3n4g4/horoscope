@@ -10,6 +10,8 @@ import '../../domain/model/aspect_category.dart';
 import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_type.dart';
 import '../../domain/model/lunar_node_direction.dart';
+import '../../domain/model/rulership.dart';
+import '../../domain/model/sign_classification.dart';
 import '../../domain/model/zodiac_sign.dart';
 import '../../domain/settings/date_step.dart';
 import '../../domain/settings/house_system.dart';
@@ -249,3 +251,42 @@ const Map<ProgressionYearLength, String> progressionYearLengthLabelsJa =
 
 String labelOfProgressionYearLength(ProgressionYearLength yearLength) =>
     progressionYearLengthLabelsJa[yearLength] ?? yearLength.id;
+
+/// 四区分（元素）の日本語表示名。
+const Map<SignElement, String> signElementLabelsJa = {
+  SignElement.fire: '火',
+  SignElement.earth: '地',
+  SignElement.air: '風',
+  SignElement.water: '水',
+};
+
+String labelOfSignElement(SignElement element) =>
+    signElementLabelsJa[element] ?? element.id;
+
+/// 三区分の日本語表示名。
+const Map<SignModality, String> signModalityLabelsJa = {
+  SignModality.cardinal: '活動',
+  SignModality.fixed: '不動',
+  SignModality.mutable: '柔軟',
+};
+
+String labelOfSignModality(SignModality modality) =>
+    signModalityLabelsJa[modality] ?? modality.id;
+
+/// 二区分の日本語表示名。
+const Map<SignPolarity, String> signPolarityLabelsJa = {
+  SignPolarity.positive: '陽',
+  SignPolarity.negative: '陰',
+};
+
+String labelOfSignPolarity(SignPolarity polarity) =>
+    signPolarityLabelsJa[polarity] ?? polarity.id;
+
+/// 支配方式の日本語表示名（`D-30`）。
+const Map<RulershipScheme, String> rulershipSchemeLabelsJa = {
+  RulershipScheme.traditional: '伝統式',
+  RulershipScheme.modern: '現代式',
+};
+
+String labelOfRulershipScheme(RulershipScheme scheme) =>
+    rulershipSchemeLabelsJa[scheme] ?? scheme.id;

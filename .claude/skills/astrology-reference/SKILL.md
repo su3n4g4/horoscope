@@ -41,6 +41,43 @@ description: 本プロジェクトで扱う占星術の定義データ — ア�
 `Dms.fromDegrees()` は桁上げするので、**丸めてからサインを決めると 1 サインずれる**。
 サイン判定は必ず丸める前の double で行い、表示だけを丸める。
 
+### 二区分・三区分・四区分
+
+**慣習**（ただし分類そのものは流派で分かれない）。サインの並び順から周期的に決まる。
+`index` は上表の # から 1 を引いた 0 始まりの番号。
+
+| 区分 | 式 | 値（index 0 から順に） | 内部 ID |
+| --- | --- | --- | --- |
+| 四区分（元素） | `index % 4` | 火・地・風・水 | `fire` `earth` `air` `water` |
+| 三区分 | `index % 3` | 活動・不動・柔軟 | `cardinal` `fixed` `mutable` |
+| 二区分 | `index % 2` | 陽（男性）・陰（女性） | `positive` `negative` |
+
+例: aries は index 0 なので火・活動・陽、taurus は index 1 なので地・不動・陰。
+
+集計の対象と配点は `D-31`（主要 10 天体・ASC・MC の 12 点を各 1 点）。
+
+### 支配星
+
+**慣習。流派が分かれる**（`D-30` で伝統式を初期表示、表内で現代式へ切替）。
+
+| サイン | 伝統式 | 現代式 |
+| --- | --- | --- |
+| aries | mars | mars |
+| taurus | venus | venus |
+| gemini | mercury | mercury |
+| cancer | moon | moon |
+| leo | sun | sun |
+| virgo | mercury | mercury |
+| libra | venus | venus |
+| scorpio | mars | **pluto** |
+| sagittarius | jupiter | jupiter |
+| capricorn | saturn | saturn |
+| aquarius | saturn | **uranus** |
+| pisces | jupiter | **neptune** |
+
+伝統式は七天体だけを使う。現代式は伝統式から 3 サインだけを置き換える。
+ハウスの支配星はカスプのサインから引き、飛び先はその支配星の計算済みの在室ハウス。
+
 ---
 
 ## アスペクト定義

@@ -18,6 +18,7 @@ library;
 
 import '../../domain/ephemeris/ephemeris_body.dart';
 import '../../domain/model/angle_kind.dart';
+import '../../domain/model/aspect_type.dart';
 import '../../domain/model/chart_point.dart';
 import '../../domain/model/lunar_node_direction.dart';
 import '../../domain/model/zodiac_sign.dart';
@@ -127,3 +128,42 @@ String symbolOfSign(ZodiacSign sign) =>
 
 /// 逆行を示す記号。
 const String retrogradeSymbol = '℞';
+
+/// アスペクト記号のうち [symbolFontFamily] に無いもの。
+///
+/// □（U+25A1）・△（U+25B3）・∠（U+2220）は幾何記号で、絵文字表示が既定ではない
+/// 符号位置なので端末の既定フォントが単色で描く。**実機での見た目は未確認**
+/// （[codePointsFromSystemFont] と違い、まだ端末で見ていない）。
+const Set<int> aspectCodePointsFromSystemFont = <int>{0x25A1, 0x25B3, 0x2220};
+
+/// アスペクト種別の記号（分析パネルの対角マトリクス用）。
+///
+/// メジャーとマイナーは Unicode の占星術記号。ハーモニック系には広く通用する
+/// 単一の記号が無いので、英字の略記にする（表示用の略記で、内部 ID ではない）。
+/// 円の線や一覧の表記は従来どおり日本語名を使う。
+const Map<AspectType, String> aspectTypeSymbols = {
+  AspectType.conjunction: '☌',
+  AspectType.sextile: '⚹',
+  AspectType.square: '□',
+  AspectType.trine: '△',
+  AspectType.opposition: '☍',
+  AspectType.semiSextile: '⚺',
+  AspectType.semiSquare: '∠',
+  AspectType.sesquiquadrate: '⚼',
+  AspectType.quincunx: '⚻',
+  AspectType.decile: 'D',
+  AspectType.quintile: 'Q',
+  AspectType.tredecile: 'tD',
+  AspectType.biQuintile: 'bQ',
+  AspectType.septile: 'S',
+  AspectType.biseptile: 'bS',
+  AspectType.triseptile: 'tS',
+  AspectType.novile: 'N',
+  AspectType.binovile: 'bN',
+  AspectType.trinovile: 'tN',
+  AspectType.quadranovile: 'qN',
+};
+
+/// アスペクト種別の記号（絵文字化を避けた形）。
+String symbolOfAspectType(AspectType type) =>
+    asTextSymbol(aspectTypeSymbols[type] ?? type.id);

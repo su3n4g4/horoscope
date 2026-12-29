@@ -10,6 +10,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:horoscope/domain/model/aspect_category.dart';
+import 'package:horoscope/domain/model/aspect_type.dart';
 import 'package:horoscope/domain/model/zodiac_sign.dart';
 import 'package:horoscope/presentation/chart/chart_symbols.dart';
 
@@ -175,12 +177,36 @@ void main() {
         expect(covered(codePoint), isTrue, reason: name);
       });
     });
+    test('メジャー・マイナーのアスペクト記号', () {
+      // ハーモニック系は英字の略記なので対象外。
+      final missing = <String>[];
+      for (final type in AspectType.values) {
+        if (type.category != AspectCategory.major &&
+            type.category != AspectCategory.minor) {
+          continue;
+        }
+        final symbol = aspectTypeSymbols[type]!;
+        final codePoint = symbol.runes.first;
+        if (!covered(codePoint) &&
+            !aspectCodePointsFromSystemFont.contains(codePoint)) {
+          missing.add('${type.id} $symbol');
+        }
+      }
+      expect(missing, isEmpty, reason: '同梱フォントに無いアスペクト記号');
+    });
   });
 
   group('記号の組み立て', () {
     test('サイン記号に異体字セレクタが付く', () {
       for (final sign in ZodiacSign.values) {
         expect(symbolOfSign(sign), endsWith(textPresentationSelector));
+      }
+    });
+
+    test('全アスペクト種別に記号がある', () {
+      for (final type in AspectType.values) {
+        expect(aspectTypeSymbols[type], isNotNull, reason: type.id);
+        expect(symbolOfAspectType(type), endsWith(textPresentationSelector));
       }
     });
 

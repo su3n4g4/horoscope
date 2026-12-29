@@ -54,8 +54,15 @@ Swiss Ephemeris 2.10.3（[`sweph`](https://pub.dev/packages/sweph) パッケー�
 flutter analyze                                        # 静的解析（警告ゼロを維持する）
 flutter test                                           # ホスト側テスト（数秒）
 flutter test integration_test/ephemeris_probe_test.dart # 実機プローブ（要接続デバイス）
-flutter run                                            # アプリ起動
+flutter run --device-user 0                            # アプリ起動（個人用プロファイルにだけ入れる）
 ```
+
+**仕事用プロファイルのある端末では `--device-user 0` を付ける。** 付けないと
+`adb install` が端末のすべてのユーザーに入れるため、仕事用プロファイルにも
+アプリが入る（2026-12-28 に実機で発生）。0 は個人用（端末の持ち主）のユーザー番号。
+番号は `adb shell pm list users` で確かめられる。既に入ってしまった場合は
+`adb shell pm uninstall --user <仕事用の番号> com.example.horoscope` で仕事用からだけ消せる
+（個人用のデータは残る）。
 
 ホストの `flutter test` から Swiss Ephemeris は呼べない（Windows デスクトップビルドを
 対象外にしているため）。これは回避策ではなく**確定した前提**で、テストが 2 層に分かれている。

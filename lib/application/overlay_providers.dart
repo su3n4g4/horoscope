@@ -8,8 +8,7 @@
 /// selectedChartTypeProvider
 ///   └─ overlayChartProvider          … natal 表示では null
 ///        ├─ crossChartAspectsProvider      … 計算結果の取り出し口
-///        ├─ visibleCrossChartAspectsProvider … 円に線を引くぶん
-///        └─ listedCrossChartAspectsProvider  … 一覧に並べるぶん
+///        └─ visibleCrossChartAspectsProvider … 円に線を引くぶん
 /// ```
 ///
 /// **ネイタル表示では重ねているものが無い**ので、どの provider も空を返し、
@@ -112,61 +111,6 @@ final selectedPointCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
       .watch(visibleCrossChartAspectsProvider)
       .where((aspect) => aspect.involves(selected))
       .toList(growable: false);
-});
-
-/// アスペクト一覧に重ねたチャートとのアスペクトを含めるか。**既定で含める。**
-///
-/// **効くのは重ねているときだけ。** ネイタル表示では一覧にも出さないので、
-/// 画面にもこのトグルを出さない。
-///
-/// 探索のための一時状態なので保存しない（`aspectListFilterProvider` と同じ）。
-final aspectListIncludeOverlayProvider = StateProvider<bool>((ref) => true);
-
-/// 一覧に出すクロスチャートアスペクト。
-///
-/// 絞り込みと並びは一覧のネイタルぶんと揃える（カテゴリ順 → オーブの
-/// 狭い順。docs/decisions.md の `D-19`）。**ネイタルぶんとは別の
-/// まとまりとして画面へ出す。** 相手がどちらのチャートの点かが混ざると
-/// 度数を読み違える。
-final listedCrossChartAspectsProvider = Provider<List<Aspect>>((ref) {
-  if (ref.watch(overlayChartTypeProvider) == null) return const <Aspect>[];
-  if (!ref.watch(aspectListIncludeOverlayProvider)) return const <Aspect>[];
-
-  var aspects = ref
-      .watch(aspectListFilterProvider)
-      .apply(ref.watch(crossChartAspectsProvider));
-
-  if (ref.watch(aspectListVisibleOnlyProvider)) {
-    final natalIds = ref
-        .watch(visiblePointsProvider)
-        .map((point) => point.id)
-        .toSet();
-    final overlayIds = ref
-        .watch(visibleOverlayPointsProvider)
-        .map((point) => point.id)
-        .toSet();
-    aspects = aspects
-        .where(
-          (aspect) =>
-              natalIds.contains(aspect.from.pointId) &&
-              overlayIds.contains(aspect.to.pointId),
-        )
-        .toList(growable: false);
-  }
-
-  final selected = ref.watch(selectedChartPointProvider);
-  if (selected != null && ref.watch(aspectListSelectedOnlyProvider)) {
-    aspects = aspects
-        .where((aspect) => aspect.involves(selected))
-        .toList(growable: false);
-  }
-
-  final sorted = <Aspect>[...aspects]
-    ..sort((a, b) {
-      final byCategory = a.category.priority.compareTo(b.category.priority);
-      return byCategory != 0 ? byCategory : a.orb.compareTo(b.orb);
-    });
-  return List<Aspect>.unmodifiable(sorted);
 });
 
 /// いま見ているチャート。種別セレクタに従う。
